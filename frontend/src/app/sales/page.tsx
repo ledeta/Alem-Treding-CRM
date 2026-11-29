@@ -2565,12 +2565,22 @@ export default function SalesDashboard() {
                             let soldQty = 0
                             
                             for (const [k, v] of Object.entries(dup)) {
-                              const lk = k.toLowerCase()
-                              if (!soldItemName && (lk.includes('item') || lk.includes('product') || lk === 'name')) {
-                                soldItemName = String(v || '').trim()
+                              const lk = k.toLowerCase().trim()
+                              const sv = String(v || '').trim()
+                              // Item name - must NOT be just 'name' (that's customer name)
+                              if (!soldItemName && sv.length > 1 && typeof v === 'string') {
+                                if (lk === 'item name' || lk === 'item' || lk === 'itemname' ||
+                                    lk === 'product' || lk === 'product name' || lk === 'productname' ||
+                                    lk.startsWith('item') && lk !== 'item category') {
+                                  soldItemName = sv
+                                }
                               }
-                              if (!soldQty && (lk.includes('qty') || lk.includes('quantity') || lk === 'total qty' || lk === 'totalqty')) {
-                                soldQty = parseFloat(String(v || '0')) || 0
+                              // Quantity
+                              if (!soldQty && sv && !isNaN(Number(sv))) {
+                                if (lk === 'total qty' || lk === 'qty' || lk === 'quantity' ||
+                                    lk === 'totalqty' || lk === 'total quantity' || lk.includes('qty')) {
+                                  soldQty = parseFloat(sv) || 0
+                                }
                               }
                             }
                             
@@ -2580,20 +2590,20 @@ export default function SalesDashboard() {
                             }
                           })
                           
-                          console.log('📦 Items to deduct:', soldItemsMap)
-                          console.log('📦 allDuplicates sample:', JSON.stringify(allDuplicates[0]))
-                          
-                          // Also try from the transaction items array
+                          // Also try from transaction items array (more reliable)
                           const firstTransaction = transactions[0]
                           if (firstTransaction?.items) {
                             firstTransaction.items.forEach((item: any) => {
                               const name = (item.itemName || item.name || '').toLowerCase().trim()
                               const qty = parseFloat(String(item.quantity || item.qty || 0)) || 0
-                              if (name && qty > 0) {
+                              if (name && name !== 'n/a' && qty > 0) {
                                 soldItemsMap[name] = (soldItemsMap[name] || 0) + qty
                               }
                             })
                           }
+                          
+                          console.log('📦 soldItemsMap:', JSON.stringify(soldItemsMap))
+                          console.log('📦 dup[0] keys:', allDuplicates[0] ? Object.keys(allDuplicates[0]) : [])
                           
                           if (Object.keys(soldItemsMap).length > 0) {
                             const updatedInventory = storedItems.map((inventoryItem: any) => {
