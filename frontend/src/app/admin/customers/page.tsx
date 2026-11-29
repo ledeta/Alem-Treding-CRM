@@ -2471,6 +2471,87 @@ export default function CustomersPage() {
         </div>
       </div>
       )}
+        {/* ===== SOLD ITEMS SECTION ===== */}
+        <div style={{ padding: '0 1.5rem 2rem 1.5rem', maxWidth: '1400px', margin: '1.5rem auto 0 auto' }}>
+          <div style={{ background: 'white', borderRadius: '12px', boxShadow: '0 2px 8px rgba(0,0,0,0.08)', overflow: 'hidden' }}>
+            <div style={{ padding: '1.25rem 1.5rem', borderBottom: '1px solid #f0f0f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div>
+                <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: '#111827', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span style={{ background: 'linear-gradient(135deg,#059669,#047857)', borderRadius: '8px', width: '28px', height: '28px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontSize: '14px' }}>✓</span>
+                  Sold Items
+                </h2>
+                <p style={{ margin: '4px 0 0 0', fontSize: '0.85rem', color: '#6b7280' }}>All items sold from approved transactions</p>
+              </div>
+              <div style={{ background: '#f0fdf4', border: '1px solid #86efac', borderRadius: '8px', padding: '6px 14px', fontSize: '0.82rem', fontWeight: 700, color: '#059669' }}>
+                {Array.from(soldMap.values()).reduce((s, v) => s + v.totalQty, 0)} units total
+              </div>
+            </div>
+            {soldMap.size === 0 ? (
+              <div style={{ padding: '3rem', textAlign: 'center', color: '#9ca3af' }}>
+                <div style={{ fontSize: '40px', marginBottom: '12px' }}>📦</div>
+                <div style={{ fontWeight: 600, fontSize: '0.95rem' }}>No sold items yet</div>
+                <div style={{ fontSize: '0.82rem', marginTop: '6px' }}>Sold items appear here after approved sales</div>
+              </div>
+            ) : (
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                  <thead>
+                    <tr style={{ background: '#f9fafb', borderBottom: '1px solid #e5e7eb' }}>
+                      {['Item Name', 'Total Sold', 'Total Revenue', 'Avg Price', 'Transactions', 'Details'].map(h => (
+                        <th key={h} style={{ padding: '0.75rem 1rem', textAlign: h === 'Details' ? 'center' : 'left', fontSize: '0.72rem', fontWeight: 700, color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {Array.from(soldMap.entries()).map(([name, data]) => (
+                      <tr key={name} style={{ borderBottom: '1px solid #f1f5f9' }}
+                        onMouseEnter={e => (e.currentTarget.style.background = '#f9fafb')}
+                        onMouseLeave={e => (e.currentTarget.style.background = 'white')}>
+                        <td style={{ padding: '0.9rem 1rem', fontSize: '0.9rem', fontWeight: 700, color: '#111827' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#059669', flexShrink: 0 }}></div>
+                            {name.charAt(0).toUpperCase() + name.slice(1)}
+                          </div>
+                        </td>
+                        <td style={{ padding: '0.9rem 1rem' }}>
+                          <span style={{ background: '#dcfce7', color: '#15803d', padding: '3px 10px', borderRadius: '20px', fontSize: '0.82rem', fontWeight: 700 }}>
+                            {data.totalQty} units
+                          </span>
+                        </td>
+                        <td style={{ padding: '0.9rem 1rem', fontSize: '0.9rem', fontWeight: 700, color: '#059669' }}>
+                          {data.totalRevenue.toLocaleString('en-US', { minimumFractionDigits: 2 })} ብር
+                        </td>
+                        <td style={{ padding: '0.9rem 1rem', fontSize: '0.85rem', color: '#6b7280', fontWeight: 600 }}>
+                          {data.totalQty > 0 ? (data.totalRevenue / data.totalQty).toLocaleString('en-US', { minimumFractionDigits: 2 }) : '0'} ብር
+                        </td>
+                        <td style={{ padding: '0.9rem 1rem', fontSize: '0.85rem', color: '#6b7280' }}>
+                          {data.sales.length} sale{data.sales.length !== 1 ? 's' : ''}
+                        </td>
+                        <td style={{ padding: '0.9rem 1rem', textAlign: 'center' }}>
+                          <button onClick={() => {
+                              const inv = items.find((i: any) => i.name.toLowerCase() === name) || { name: name.charAt(0).toUpperCase() + name.slice(1), stock: 0, price: 0 }
+                              setSelectedSoldItem({ ...inv, soldData: data })
+                            }}
+                            style={{ padding: '0.4rem 1rem', background: 'linear-gradient(135deg,#059669,#047857)', color: 'white', border: 'none', borderRadius: '8px', fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer' }}>
+                            View Details
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr style={{ background: '#f0fdf4', borderTop: '2px solid #86efac' }}>
+                      <td style={{ padding: '0.9rem 1rem', fontSize: '0.85rem', fontWeight: 800, color: '#059669' }}>TOTAL</td>
+                      <td style={{ padding: '0.9rem 1rem', fontSize: '0.85rem', fontWeight: 800, color: '#059669' }}>{Array.from(soldMap.values()).reduce((s, v) => s + v.totalQty, 0)} units</td>
+                      <td style={{ padding: '0.9rem 1rem', fontSize: '0.85rem', fontWeight: 800, color: '#059669' }}>{Array.from(soldMap.values()).reduce((s, v) => s + v.totalRevenue, 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} ብར</td>
+                      <td colSpan={3}></td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
         </div>
       </div>
 
