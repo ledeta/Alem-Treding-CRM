@@ -2560,29 +2560,44 @@ export default function SalesDashboard() {
                           const soldItemsMap: Record<string, number> = {}
                           
                           allDuplicates.forEach((dup: any) => {
-                            // Try EVERY key to find the item name
                             let soldItemName = ''
                             let soldQty = 0
                             
-                            for (const [k, v] of Object.entries(dup)) {
-                              const lk = k.toLowerCase().trim()
-                              const sv = String(v || '').trim()
-                              // Item name - must NOT be just 'name' (that's customer name)
-                              if (!soldItemName && sv.length > 1 && typeof v === 'string') {
-                                if (lk === 'item name' || lk === 'item' || lk === 'itemname' ||
-                                    lk === 'product' || lk === 'product name' || lk === 'productname' ||
-                                    lk.startsWith('item') && lk !== 'item category') {
-                                  soldItemName = sv
+                            // EXACT field names from Excel
+                            if (dup['Item Name']) soldItemName = String(dup['Item Name']).trim()
+                            else if (dup['item name']) soldItemName = String(dup['item name']).trim()
+                            else if (dup['ItemName']) soldItemName = String(dup['ItemName']).trim()
+                            else if (dup['Product']) soldItemName = String(dup['Product']).trim()
+                            else if (dup['product name']) soldItemName = String(dup['product name']).trim()
+                            
+                            if (dup['Total Qty']) soldQty = parseFloat(String(dup['Total Qty'])) || 0
+                            else if (dup['total qty']) soldQty = parseFloat(String(dup['total qty'])) || 0
+                            else if (dup['Qty']) soldQty = parseFloat(String(dup['Qty'])) || 0
+                            else if (dup['qty']) soldQty = parseFloat(String(dup['qty'])) || 0
+                            else if (dup['Quantity']) soldQty = parseFloat(String(dup['Quantity'])) || 0
+                            else if (dup['quantity']) soldQty = parseFloat(String(dup['quantity'])) || 0
+                            
+                            // Fallback: scan all keys
+                            if (!soldItemName || !soldQty) {
+                              for (const [k, v] of Object.entries(dup)) {
+                                const lk = k.toLowerCase().trim()
+                                const sv = String(v || '').trim()
+                                if (!soldItemName && sv.length > 1 && typeof v === 'string') {
+                                  if (lk === 'item name' || lk === 'item' || lk === 'itemname' ||
+                                      lk === 'product' || lk === 'product name') {
+                                    soldItemName = sv
+                                  }
                                 }
-                              }
-                              // Quantity
-                              if (!soldQty && sv && !isNaN(Number(sv))) {
-                                if (lk === 'total qty' || lk === 'qty' || lk === 'quantity' ||
-                                    lk === 'totalqty' || lk === 'total quantity' || lk.includes('qty')) {
-                                  soldQty = parseFloat(sv) || 0
+                                if (!soldQty && sv && !isNaN(Number(sv)) && Number(sv) > 0) {
+                                  if (lk === 'total qty' || lk === 'qty' || lk === 'quantity' ||
+                                      lk === 'totalqty' || lk.includes('qty')) {
+                                    soldQty = parseFloat(sv) || 0
+                                  }
                                 }
                               }
                             }
+                            
+                            console.log(`🔍 dup itemName="${soldItemName}" qty=${soldQty} allKeys=${Object.keys(dup).join(',')}`)
                             
                             if (soldItemName && soldQty > 0) {
                               const key = soldItemName.toLowerCase().trim()
@@ -2590,7 +2605,7 @@ export default function SalesDashboard() {
                             }
                           })
                           
-                          // Also try from transaction items array (more reliable)
+                          // Also try from transaction items array
                           const firstTransaction = transactions[0]
                           if (firstTransaction?.items) {
                             firstTransaction.items.forEach((item: any) => {
@@ -2603,7 +2618,6 @@ export default function SalesDashboard() {
                           }
                           
                           console.log('📦 soldItemsMap:', JSON.stringify(soldItemsMap))
-                          console.log('📦 dup[0] keys:', allDuplicates[0] ? Object.keys(allDuplicates[0]) : [])
                           
                           if (Object.keys(soldItemsMap).length > 0) {
                             const updatedInventory = storedItems.map((inventoryItem: any) => {
