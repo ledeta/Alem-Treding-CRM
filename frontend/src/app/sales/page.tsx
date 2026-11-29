@@ -2550,6 +2550,59 @@ export default function SalesDashboard() {
                       const updated = [...existing, ...transactions]
                       localStorage.setItem('confirmed_transactions', JSON.stringify(updated))
                       
+                      // ============================================================
+                      // DEDUCT SOLD ITEMS FROM INVENTORY (Admin - Customers - Items)
+                      // ============================================================
+                      try {
+                        const storedItems = JSON.parse(localStorage.getItem('dashboard_items') || '[]')
+                        if (storedItems.length > 0) {
+                          // Get all sold items from allDuplicates
+                          const updatedInventory = storedItems.map((inventoryItem: any) => {
+                            let totalDeducted = 0
+                            let totalBuyingCost = 0
+                            
+                            allDuplicates.forEach((dup: any) => {
+                              // Find item name in duplicate
+                              const soldItemName = Object.entries(dup).find(([k]) =>
+                                k.toLowerCase().includes('item') || k.toLowerCase().includes('product')
+                              )?.[1] as string || ''
+                              
+                              const soldQty = parseFloat(String(
+                                Object.entries(dup).find(([k]) =>
+                                  k.toLowerCase().includes('qty') || k.toLowerCase().includes('quantity')
+                                )?.[1] || '0'
+                              )) || 0
+                              
+                              const soldPrice = parseFloat(String(
+                                Object.entries(dup).find(([k]) =>
+                                  k.toLowerCase().includes('selling') || k.toLowerCase().includes('price')
+                                )?.[1] || '0'
+                              )) || 0
+
+                              // Match inventory item name (case-insensitive)
+                              if (soldItemName && inventoryItem.name.toLowerCase().trim() === soldItemName.toLowerCase().trim()) {
+                                totalDeducted += soldQty
+                                totalBuyingCost += soldQty * (inventoryItem.price || 0)
+                              }
+                            })
+                            
+                            if (totalDeducted > 0) {
+                              const newStock = Math.max(0, (inventoryItem.stock || 0) - totalDeducted)
+                              console.log(`📦 Deducting ${totalDeducted} from ${inventoryItem.name}: ${inventoryItem.stock} → ${newStock}`)
+                              return { ...inventoryItem, stock: newStock }
+                            }
+                            return inventoryItem
+                          })
+                          
+                          localStorage.setItem('dashboard_items', JSON.stringify(updatedInventory))
+                          window.dispatchEvent(new CustomEvent('inventoryUpdated'))
+                          console.log('✅ Inventory updated after sale')
+                        }
+                      } catch (invErr) {
+                        console.error('Error updating inventory:', invErr)
+                      }
+                      // ============================================================
+                      
                       // Only save CASH payments to payment_requests (needs admin approval)
                       // Bank transfers are auto-approved - go directly to confirmed_transactions only
                       const cashTransactions = transactions.filter(t => t.bank === 'Cash')

@@ -440,6 +440,33 @@ export default function ShopPage() {
       const existing = JSON.parse(localStorage.getItem('confirmed_transactions') || '[]')
       localStorage.setItem('confirmed_transactions', JSON.stringify([...existing, ...transactions]))
 
+      // ============================================================
+      // DEDUCT SOLD ITEMS FROM INVENTORY (Admin - Customers - Items)
+      // ============================================================
+      try {
+        const storedItems = JSON.parse(localStorage.getItem('dashboard_items') || '[]')
+        if (storedItems.length > 0 && selectedCustomer?.items?.length > 0) {
+          const updatedInventory = storedItems.map((inventoryItem: any) => {
+            let totalDeducted = 0
+            selectedCustomer.items.forEach((soldItem: any) => {
+              const soldName = (soldItem.name || soldItem.itemName || '').toLowerCase().trim()
+              const invName = inventoryItem.name.toLowerCase().trim()
+              if (soldName && invName === soldName) {
+                totalDeducted += parseFloat(String(soldItem.quantity || soldItem.qty || 0)) || 0
+              }
+            })
+            if (totalDeducted > 0) {
+              const newStock = Math.max(0, (inventoryItem.stock || 0) - totalDeducted)
+              return { ...inventoryItem, stock: newStock }
+            }
+            return inventoryItem
+          })
+          localStorage.setItem('dashboard_items', JSON.stringify(updatedInventory))
+          window.dispatchEvent(new CustomEvent('inventoryUpdated'))
+        }
+      } catch (invErr) { console.error('Error updating inventory:', invErr) }
+      // ============================================================
+
       // ALSO save to shop-specific storage
       const shopRequests = JSON.parse(localStorage.getItem('shop_payment_requests') || '[]')
       
