@@ -2551,52 +2551,73 @@ export default function SalesDashboard() {
                       localStorage.setItem('confirmed_transactions', JSON.stringify(updated))
                       
                       // ============================================================
-                      // DEDUCT SOLD ITEMS FROM INVENTORY (Admin - Customers - Items)
+                      // DEDUCT SOLD ITEMS FROM INVENTORY - ULTRA AGGRESSIVE
                       // ============================================================
                       try {
                         const storedItems = JSON.parse(localStorage.getItem('dashboard_items') || '[]')
                         if (storedItems.length > 0) {
-                          // Get all sold items from allDuplicates
-                          const updatedInventory = storedItems.map((inventoryItem: any) => {
-                            let totalDeducted = 0
-                            let totalBuyingCost = 0
+                          // Build sold items map from ALL duplicates
+                          const soldItemsMap: Record<string, number> = {}
+                          
+                          allDuplicates.forEach((dup: any) => {
+                            // Try EVERY key to find the item name
+                            let soldItemName = ''
+                            let soldQty = 0
                             
-                            allDuplicates.forEach((dup: any) => {
-                              // Find item name in duplicate
-                              const soldItemName = Object.entries(dup).find(([k]) =>
-                                k.toLowerCase().includes('item') || k.toLowerCase().includes('product')
-                              )?.[1] as string || ''
-                              
-                              const soldQty = parseFloat(String(
-                                Object.entries(dup).find(([k]) =>
-                                  k.toLowerCase().includes('qty') || k.toLowerCase().includes('quantity')
-                                )?.[1] || '0'
-                              )) || 0
-                              
-                              const soldPrice = parseFloat(String(
-                                Object.entries(dup).find(([k]) =>
-                                  k.toLowerCase().includes('selling') || k.toLowerCase().includes('price')
-                                )?.[1] || '0'
-                              )) || 0
-
-                              // Match inventory item name (case-insensitive)
-                              if (soldItemName && inventoryItem.name.toLowerCase().trim() === soldItemName.toLowerCase().trim()) {
-                                totalDeducted += soldQty
-                                totalBuyingCost += soldQty * (inventoryItem.price || 0)
+                            for (const [k, v] of Object.entries(dup)) {
+                              const lk = k.toLowerCase()
+                              if (!soldItemName && (lk.includes('item') || lk.includes('product') || lk === 'name')) {
+                                soldItemName = String(v || '').trim()
                               }
-                            })
-                            
-                            if (totalDeducted > 0) {
-                              const newStock = Math.max(0, (inventoryItem.stock || 0) - totalDeducted)
-                              console.log(`📦 Deducting ${totalDeducted} from ${inventoryItem.name}: ${inventoryItem.stock} → ${newStock}`)
-                              return { ...inventoryItem, stock: newStock }
+                              if (!soldQty && (lk.includes('qty') || lk.includes('quantity') || lk === 'total qty' || lk === 'totalqty')) {
+                                soldQty = parseFloat(String(v || '0')) || 0
+                              }
                             }
-                            return inventoryItem
+                            
+                            if (soldItemName && soldQty > 0) {
+                              const key = soldItemName.toLowerCase().trim()
+                              soldItemsMap[key] = (soldItemsMap[key] || 0) + soldQty
+                            }
                           })
                           
-                          localStorage.setItem('dashboard_items', JSON.stringify(updatedInventory))
-                          window.dispatchEvent(new CustomEvent('inventoryUpdated'))
-                          console.log('✅ Inventory updated after sale')
+                          console.log('📦 Items to deduct:', soldItemsMap)
+                          
+                          // Also try from the transaction items array
+                          const firstTransaction = transactions[0]
+                          if (firstTransaction?.items) {
+                            firstTransaction.items.forEach((item: any) => {
+                              const name = (item.itemName || item.name || '').toLowerCase().trim()
+                              const qty = parseFloat(String(item.quantity || item.qty || 0)) || 0
+                              if (name && qty > 0) {
+                                soldItemsMap[name] = (soldItemsMap[name] || 0) + qty
+                              }
+                            })
+                          }
+                          
+                          if (Object.keys(soldItemsMap).length > 0) {
+                            const updatedInventory = storedItems.map((inventoryItem: any) => {
+                              const invKey = inventoryItem.name.toLowerCase().trim()
+                              // Try exact match first, then partial match
+                              const exactQty = soldItemsMap[invKey]
+                              const partialKey = Object.keys(soldItemsMap).find(k => 
+                                invKey.includes(k) || k.includes(invKey)
+                              )
+                              const deductQty = exactQty || (partialKey ? soldItemsMap[partialKey] : 0)
+                              
+                              if (deductQty > 0) {
+                                const newStock = Math.max(0, (inventoryItem.stock || 0) - deductQty)
+                                console.log(`✅ Deducting ${deductQty} from "${inventoryItem.name}": ${inventoryItem.stock} → ${newStock}`)
+                                return { ...inventoryItem, stock: newStock }
+                              }
+                              return inventoryItem
+                            })
+                            
+                            localStorage.setItem('dashboard_items', JSON.stringify(updatedInventory))
+                            window.dispatchEvent(new CustomEvent('inventoryUpdated'))
+                            console.log('✅ Inventory updated after sale:', Object.keys(soldItemsMap))
+                          } else {
+                            console.warn('⚠️ No items found to deduct. allDuplicates:', allDuplicates)
+                          }
                         }
                       } catch (invErr) {
                         console.error('Error updating inventory:', invErr)
