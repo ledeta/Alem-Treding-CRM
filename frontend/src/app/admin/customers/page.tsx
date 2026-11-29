@@ -1746,17 +1746,40 @@ export default function CustomersPage() {
       const transactions = JSON.parse(localStorage.getItem('confirmed_transactions') || '[]')
       const map = new Map<string, { totalQty: number, totalRevenue: number, sales: any[] }>()
       transactions.filter((t: any) => t.approvalStatus === 'approved').forEach((t: any) => {
-        const tItems = t.items || []
-        tItems.forEach((item: any) => {
-          const name = (item.itemName || item.name || '').trim().toLowerCase()
+        // Check all possible item data locations
+        const tItemSources = [
+          t.items || [],
+          t.customerData?._allDuplicates || [],
+          t.customerData ? [t.customerData] : [],
+        ]
+        tItemSources.flat().forEach((item: any) => {
+          if (!item || typeof item !== 'object') return
+          // Try all possible field names for item name
+          const name = (
+            item.itemName || item.name || item['Item Name'] || item['item name'] ||
+            item['ItemName'] || item.productName || item.product || ''
+          ).trim().toLowerCase()
           if (!name) return
-          const qty = parseFloat(String(item.quantity || item.qty || 0)) || 0
-          const price = parseFloat(String(item.price || 0)) || 0
+          // Try all possible field names for quantity
+          const qty = parseFloat(String(
+            item.quantity || item.qty || item['Total Qty'] || item['total qty'] ||
+            item['Qty'] || item.totalQty || item.amount || 0
+          )) || 0
+          // Try all possible field names for price
+          const price = parseFloat(String(
+            item.price || item['Selling Price'] || item['selling price'] ||
+            item.sellingPrice || item.unitPrice || 0
+          )) || 0
           if (!map.has(name)) map.set(name, { totalQty: 0, totalRevenue: 0, sales: [] })
           const entry = map.get(name)!
           entry.totalQty += qty
           entry.totalRevenue += qty * price
-          entry.sales.push({ customer: t.customerName || t.customer || 'Unknown', qty, price, date: t.date, bank: t.bank || '' })
+          entry.sales.push({
+            customer: t.customerName || t.customer || 'Unknown',
+            qty, price,
+            date: t.date,
+            bank: t.bank || '',
+          })
         })
       })
       return map
