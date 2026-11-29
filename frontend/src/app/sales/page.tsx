@@ -2581,6 +2581,7 @@ export default function SalesDashboard() {
                           })
                           
                           console.log('📦 Items to deduct:', soldItemsMap)
+                          console.log('📦 allDuplicates sample:', JSON.stringify(allDuplicates[0]))
                           
                           // Also try from the transaction items array
                           const firstTransaction = transactions[0]
@@ -2616,7 +2617,9 @@ export default function SalesDashboard() {
                             window.dispatchEvent(new CustomEvent('inventoryUpdated'))
                             console.log('✅ Inventory updated after sale:', Object.keys(soldItemsMap))
                           } else {
-                            console.warn('⚠️ No items found to deduct. allDuplicates:', allDuplicates)
+                            console.warn('⚠️ No items found to deduct.')
+                          console.log('allDuplicates full:', JSON.stringify(allDuplicates))
+                          console.log('selectedCustomer keys:', Object.keys(selectedCustomer))
                           }
                         }
                       } catch (invErr) {
