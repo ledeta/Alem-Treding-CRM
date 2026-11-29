@@ -1309,6 +1309,7 @@ export default function CustomersPage() {
   const [editingItemId, setEditingItemId] = useState<number | null>(null)
   const [newItem, setNewItem] = useState({ name: '', category: 'General', stock: 0, price: 0 })
   const [selectedItem, setSelectedItem] = useState<any | null>(null)
+  const [selectedSoldItem, setSelectedSoldItem] = useState<any | null>(null)
   const [uploadProgress, setUploadProgress] = useState(0)
   const [isUploading, setIsUploading] = useState(false)
 
@@ -1738,6 +1739,29 @@ export default function CustomersPage() {
   const filteredItems = items.filter(item =>
     item.name.toLowerCase().includes(searchItem.toLowerCase())
   )
+
+  // Compute sold items from confirmed_transactions
+  const soldMap = (() => {
+    try {
+      const transactions = JSON.parse(localStorage.getItem('confirmed_transactions') || '[]')
+      const map = new Map<string, { totalQty: number, totalRevenue: number, sales: any[] }>()
+      transactions.filter((t: any) => t.approvalStatus === 'approved').forEach((t: any) => {
+        const tItems = t.items || []
+        tItems.forEach((item: any) => {
+          const name = (item.itemName || item.name || '').trim().toLowerCase()
+          if (!name) return
+          const qty = parseFloat(String(item.quantity || item.qty || 0)) || 0
+          const price = parseFloat(String(item.price || 0)) || 0
+          if (!map.has(name)) map.set(name, { totalQty: 0, totalRevenue: 0, sales: [] })
+          const entry = map.get(name)!
+          entry.totalQty += qty
+          entry.totalRevenue += qty * price
+          entry.sales.push({ customer: t.customerName || t.customer || 'Unknown', qty, price, date: t.date, bank: t.bank || '' })
+        })
+      })
+      return map
+    } catch { return new Map() }
+  })()
 
   return (
     <>
@@ -2334,6 +2358,7 @@ export default function CustomersPage() {
                   <th style={{ padding: '0.75rem 1rem', textAlign: 'right', fontSize: '0.75rem', fontWeight: '600', color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Stock</th>
                   <th style={{ padding: '0.75rem 1rem', textAlign: 'right', fontSize: '0.75rem', fontWeight: '600', color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Price</th>
                   <th style={{ padding: '0.75rem 1rem', textAlign: 'right', fontSize: '0.75rem', fontWeight: '600', color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Total Value</th>
+                  <th style={{ padding: '0.75rem 1rem', textAlign: 'center', fontSize: '0.75rem', fontWeight: '600', color: '#059669', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Sold</th>
                   <th style={{ padding: '0.75rem 1rem', textAlign: 'center', fontSize: '0.75rem', fontWeight: '600', color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Actions</th>
                 </tr>
               </thead>
@@ -2360,6 +2385,18 @@ export default function CustomersPage() {
                           <td style={{ padding: '1rem', fontSize: '0.9rem', fontWeight: '600', color: '#1f2937', textAlign: 'right' }}>{item.stock}</td>
                           <td style={{ padding: '1rem', fontSize: '0.9rem', fontWeight: '600', color: '#a855f7', textAlign: 'right' }}>{item.price.toLocaleString('en-US', { minimumFractionDigits: 2 })} ብር</td>
                           <td style={{ padding: '1rem', fontSize: '0.9rem', fontWeight: '700', color: '#f59e0b', textAlign: 'right' }}>{itemTotalValue.toLocaleString('en-US', { minimumFractionDigits: 2 })} ብር</td>
+                          <td style={{ padding: '0.5rem 1rem', textAlign: 'center' }}>
+                            {(() => {
+                              const sold = soldMap.get(item.name.toLowerCase())
+                              return sold && sold.totalQty > 0 ? (
+                                <button onClick={(e) => { e.stopPropagation(); setSelectedSoldItem({ ...item, soldData: sold }) }}
+                                  style={{ padding: '0.3rem 0.8rem', background: 'linear-gradient(135deg,#059669,#047857)', color: 'white', border: 'none', borderRadius: '8px', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1px', boxShadow: '0 2px 6px rgba(5,150,105,0.3)' }}>
+                                  <span>{sold.totalQty} units</span>
+                                  <span style={{ fontSize: '0.65rem', opacity: 0.9 }}>{sold.totalRevenue.toLocaleString()} ብር</span>
+                                </button>
+                              ) : <span style={{ fontSize: '0.78rem', color: '#d1d5db' }}>—</span>
+                            })()}
+                          </td>
                           <td style={{ padding: '1rem', textAlign: 'center' }}>
                             <button 
                               onClick={() => handleEditItem(item.id)}
@@ -2691,6 +2728,60 @@ export default function CustomersPage() {
                     <div style={{ textAlign: 'right' }}>
                       <div style={{ fontSize: '0.75rem', color: '#6b7280', fontWeight: 600 }}>Unit Price</div>
                       <div style={{ fontSize: '1rem', fontWeight: 800, color: '#059669' }}>{Number(entry.price).toLocaleString()} ብር</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Sold Items Modal */}
+      {selectedSoldItem && (
+        <div onClick={() => setSelectedSoldItem(null)} style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(15,23,42,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, backdropFilter: 'blur(6px)', padding: '1rem' }}>
+          <div onClick={e => e.stopPropagation()} style={{ background: 'white', borderRadius: '20px', width: '100%', maxWidth: '520px', maxHeight: '85vh', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 24px 64px rgba(0,0,0,0.18)' }}>
+            <div style={{ background: 'linear-gradient(135deg,#059669,#047857)', padding: '1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: 'rgba(255,255,255,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '20px' }}>📦</div>
+                <div>
+                  <div style={{ color: 'white', fontWeight: 800, fontSize: '1.1rem' }}>{selectedSoldItem.name}</div>
+                  <div style={{ color: 'rgba(255,255,255,0.75)', fontSize: '0.8rem', marginTop: '2px' }}>Sales History</div>
+                </div>
+              </div>
+              <button onClick={() => setSelectedSoldItem(null)} style={{ background: 'rgba(255,255,255,0.2)', border: 'none', width: '36px', height: '36px', borderRadius: '10px', cursor: 'pointer', color: 'white', fontSize: '18px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>✕</button>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1px', background: '#e5e7eb', borderBottom: '1px solid #e5e7eb' }}>
+              {[
+                { label: 'Total Sold', value: `${selectedSoldItem.soldData.totalQty} units`, color: '#059669' },
+                { label: 'Revenue', value: `${selectedSoldItem.soldData.totalRevenue.toLocaleString()} ብር`, color: '#2563eb' },
+                { label: 'Remaining', value: `${selectedSoldItem.stock} units`, color: '#7c3aed' },
+              ].map((s, i) => (
+                <div key={i} style={{ background: 'white', padding: '1rem', textAlign: 'center' }}>
+                  <div style={{ fontSize: '0.68rem', color: '#6b7280', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px' }}>{s.label}</div>
+                  <div style={{ fontSize: '1rem', fontWeight: 800, color: s.color }}>{s.value}</div>
+                </div>
+              ))}
+            </div>
+            <div style={{ flex: 1, overflowY: 'auto', padding: '1.25rem' }}>
+              <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '12px' }}>Sale Transactions ({selectedSoldItem.soldData.sales.length})</div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                {selectedSoldItem.soldData.sales.map((sale: any, idx: number) => (
+                  <div key={idx} style={{ padding: '14px 16px', borderRadius: '12px', background: idx % 2 === 0 ? 'linear-gradient(135deg,#f0fdf4,#dcfce7)' : '#f9fafb', border: `1px solid ${idx % 2 === 0 ? '#86efac' : '#e5e7eb'}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                      <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: idx % 2 === 0 ? '#059669' : '#9ca3af', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', fontWeight: 800, flexShrink: 0 }}>{idx + 1}</div>
+                      <div>
+                        <div style={{ fontSize: '0.88rem', fontWeight: 700, color: '#111827' }}>{sale.customer}</div>
+                        <div style={{ fontSize: '0.72rem', color: '#6b7280', marginTop: '2px' }}>
+                          {sale.bank && <span>{sale.bank} · </span>}
+                          {sale.date && <span>{new Date(sale.date).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}</span>}
+                        </div>
+                      </div>
+                    </div>
+                    <div style={{ textAlign: 'right' }}>
+                      <div style={{ fontSize: '0.7rem', color: '#6b7280', fontWeight: 600 }}>Qty × Price</div>
+                      <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#059669' }}>{sale.qty} × {Number(sale.price).toLocaleString()} ብር</div>
+                      <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#374151' }}>{(sale.qty * sale.price).toLocaleString()} ብར</div>
                     </div>
                   </div>
                 ))}
