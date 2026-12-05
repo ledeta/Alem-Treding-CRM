@@ -382,19 +382,31 @@ export default function ShopPage() {
 
     try {
       const currentUser = JSON.parse(localStorage.getItem('currentUser') || '{}')
+      
+      // 🎯 CALCULATE TOTAL ITEMS PRICE (from selected customer's items)
+      const totalItemsPrice = selectedCustomer?.totalAmount || 0
+      
+      // 🎯 CALCULATE TOTAL VERIFIED PAYMENT
       const mainAmount = parseFloat(paymentAmount) || 0
       const additionalBankTotal = additionalBanks.reduce((sum, bank) => sum + (parseFloat(bank.amount) || 0), 0)
-      const grandTotal = mainAmount + additionalBankTotal
+      const totalVerifiedPayment = mainAmount + additionalBankTotal
+      
+      // 🎯 CALCULATE REMAINING CREDIT (Items Price - Verified Payment)
+      const remainingCredit = totalItemsPrice - totalVerifiedPayment
 
       const transactions = []
 
       // Main bank payment
+      console.log('🔍 DEBUG - Verify Data:', verifyData)
+      console.log('🔍 DEBUG - Receiver Name:', verifyData?.receiver_name)
+      
       transactions.push({
         id: Date.now(),
         type: 'Payment',
         customerName: selectedCustomer?.customerName || 'Unknown',
         amount: paymentAmount,
         bank: selectedBank,
+        receiverName: verifyData?.receiver_name || '', // ONLY store verified receiver name
         reason: paymentReference,
         notes: paymentNotes,
         additional: additionalPayment,
@@ -405,12 +417,18 @@ export default function ShopPage() {
         requestedBy: currentUser.username || 'Sales User',
         totalItems: selectedCustomer?.totalItems || 0,
         isMultiBankPayment: additionalBanks.length > 0,
-        totalPaymentAmount: grandTotal.toString(),
+        totalPaymentAmount: totalVerifiedPayment.toString(),
         bankNumber: 1,
         totalBanks: 1 + additionalBanks.length,
         items: selectedCustomer?.items || [], // Store items for viewing
         itemsData: selectedCustomer?.items || [], // Store full items data
+        // 🎯 NEW: Store price breakdown
+        totalItemsPrice: totalItemsPrice,
+        totalVerifiedPayment: totalVerifiedPayment,
+        remainingCredit: remainingCredit,
       })
+      
+      console.log('🔍 DEBUG - Transaction Created:', transactions[0])
 
       // Additional bank payments
       additionalBanks.forEach((bankPayment, index) => {
@@ -429,13 +447,38 @@ export default function ShopPage() {
           source: 'shop', // Mark as shop source
           requestedBy: currentUser.username || 'Sales User',
           isMultiBankPayment: true,
-          totalPaymentAmount: grandTotal.toString(),
+          totalPaymentAmount: totalVerifiedPayment.toString(),
           bankNumber: index + 2,
           totalBanks: 1 + additionalBanks.length,
           items: selectedCustomer?.items || [], // Store items for viewing
           itemsData: selectedCustomer?.items || [], // Store full items data
+          // 🎯 NEW: Store price breakdown
+          totalItemsPrice: totalItemsPrice,
+          totalVerifiedPayment: totalVerifiedPayment,
+          remainingCredit: remainingCredit,
         })
       })
+
+      // 🎯 IF THERE'S REMAINING CREDIT, CREATE A CREDIT TRANSACTION
+      if (remainingCredit > 0) {
+        const creditTransaction = {
+          id: Date.now() + 10000,
+          type: 'Credit',
+          customerName: selectedCustomer?.customerName || 'Unknown',
+          amount: remainingCredit.toString(),
+          bank: 'N/A',
+          reason: `Auto-generated credit from payment (Items: ${totalItemsPrice.toFixed(2)} - Payment: ${totalVerifiedPayment.toFixed(2)})`,
+          notes: 'Automatically saved remaining credit',
+          status: 'Approved', // Auto-approve credit
+          approvalStatus: 'approved',
+          date: new Date().toISOString(),
+          source: 'shop',
+          requestedBy: currentUser.username || 'Sales User',
+          isAutoCredit: true, // Mark as auto-generated
+          linkedPaymentId: transactions[0].id, // Link to original payment
+        }
+        transactions.push(creditTransaction)
+      }
 
       const existing = JSON.parse(localStorage.getItem('confirmed_transactions') || '[]')
       localStorage.setItem('confirmed_transactions', JSON.stringify([...existing, ...transactions]))
@@ -494,7 +537,28 @@ export default function ShopPage() {
         })
       }
 
-      alert(`✅ Payment Submitted!\n\n👤 Customer: ${selectedCustomer?.customerName || 'Unknown'}\n💰 Total: ${grandTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })}\n\n${bankDetails}\n\n⏳ ${transactions.length} payment(s) pending admin approval!`)
+      // 🎯 BUILD PROFESSIONAL ALERT MESSAGE WITH CALCULATION
+      let alertMessage = `✅ Payment Submitted Successfully!\n\n`
+      alertMessage += `👤 Customer: ${selectedCustomer?.customerName || 'Unknown'}\n\n`
+      alertMessage += `📊 CALCULATION BREAKDOWN:\n`
+      alertMessage += `━━━━━━━━━━━━━━━━━━━━━━━━━\n`
+      alertMessage += `💰 Total Items Price:  ${totalItemsPrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB\n`
+      alertMessage += `✅ Verified Payment:  -${totalVerifiedPayment.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB\n`
+      alertMessage += `━━━━━━━━━━━━━━━━━━━━━━━━━\n`
+      
+      if (remainingCredit > 0) {
+        alertMessage += `💳 Remaining Credit:   ${remainingCredit.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB\n`
+        alertMessage += `   ✓ Auto-saved to customer credit!\n\n`
+      } else if (remainingCredit < 0) {
+        alertMessage += `⚠️ Overpayment:   ${Math.abs(remainingCredit).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB\n\n`
+      } else {
+        alertMessage += `✓ Fully Paid - No Credit\n\n`
+      }
+      
+      alertMessage += `${bankDetails}\n\n`
+      alertMessage += `⏳ ${transactions.length} transaction(s) pending admin approval!`
+
+      alert(alertMessage)
 
       // Remove this customer's items from the list
       const updatedItems = uploadedItems.filter(item => 
@@ -1830,6 +1894,35 @@ export default function ShopPage() {
 
             <div style={{flex: 1, overflowY: 'auto', padding: '2rem'}}>
               <div style={{display: 'grid', gap: '1.5rem'}}>
+                
+                {/* Simple Items Price Display - Clean & Visible */}
+                <div style={{
+                  padding: '1rem 1.25rem',
+                  background: '#f8fafc',
+                  borderRadius: '10px',
+                  border: '1px solid #e2e8f0',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                }}>
+                  <span style={{fontSize: '0.9rem', fontWeight: '600', color: '#64748b'}}>
+                    Total Items Price
+                  </span>
+                  <span style={{fontSize: '1.1rem', fontWeight: '800', color: '#0f172a'}}>
+                    {(() => {
+                      // Try to get total from selectedCustomer
+                      let total = selectedCustomer?.totalAmount || 0
+                      
+                      // If total is 0, try to calculate from items directly
+                      if (total === 0 && selectedCustomer?.items && selectedCustomer.items.length > 0) {
+                        total = selectedCustomer.items.reduce((sum: number, item: any) => sum + (item.total || 0), 0)
+                      }
+                      
+                      return total.toLocaleString('en-US', { minimumFractionDigits: 2 })
+                    })()} ETB
+                  </span>
+                </div>
+
                 <div>
                   <label style={{fontSize: '0.85rem',
                     fontWeight: '700',
@@ -1935,9 +2028,11 @@ export default function ShopPage() {
                             const res = await fetch('/api/verify-payment', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({transactionId:paymentReference.trim(),bank:selectedBank,account:verifyAccount.trim()}),signal:ctrl.signal})
                             clearTimeout(tid)
                             const result = await res.json()
+                            console.log('🔍 DEBUG - Verification Result:', result)
                             if (result.success && result.verified) {
                               setVerifyStatus('verified'); setVerifyData(result.data)
-                              if (result.data?.amount) setPaymentAmount(String(result.data.amount))
+                              console.log('🔍 DEBUG - Stored Verify Data:', result.data)
+                              console.log('🔍 DEBUG - Receiver Name from Verify:', result.data?.receiver_name)
                               if (verifyAccount.trim()) {
                                 const updated = [verifyAccount.trim(), ...savedAccounts.filter((a:string)=>a!==verifyAccount.trim())].slice(0,10)
                                 setSavedAccounts(updated); localStorage.setItem('saved_verify_accounts', JSON.stringify(updated))
@@ -1998,12 +2093,16 @@ export default function ShopPage() {
                     <div style={{background:'linear-gradient(135deg,#f0fdf4,#dcfce7)',border:'1.5px solid #86efac',borderRadius:'10px',padding:'12px'}}>
                       <div style={{fontWeight:800,color:'#15803d',fontSize:'0.82rem',marginBottom:'8px'}}>✓ Transaction Verified</div>
                       <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'6px'}}>
-                        {[{label:'Payer',value:verifyData.payer_name},{label:'Amount',value:verifyData.amount?`${Number(verifyData.amount).toLocaleString()} ETB`:null},{label:'Receiver',value:verifyData.receiver_name},{label:'Date',value:verifyData.date}].filter(f=>f.value).map(f=>(
-                          <div key={f.label} style={{background:'white',padding:'7px 10px',borderRadius:'7px',border:'1px solid #bbf7d0'}}>
-                            <div style={{fontSize:'9px',color:'#6b7280',fontWeight:700,textTransform:'uppercase'}}>{f.label}</div>
-                            <div style={{fontSize:'12px',fontWeight:800,color:'#111827'}}>{f.value}</div>
-                          </div>
-                        ))}
+                        {(() => {
+                          console.log('🟢 Displaying Verification - Full verifyData:', verifyData);
+                          console.log('🟢 Receiver Name for Display:', verifyData.receiver_name);
+                          return [{label:'Payer',value:verifyData.payer_name},{label:'Amount',value:verifyData.amount?`${Number(verifyData.amount).toLocaleString()} ETB`:null},{label:'Receiver',value:verifyData.receiver_name},{label:'Date',value:verifyData.date}].filter(f=>f.value).map(f=>(
+                            <div key={f.label} style={{background:'white',padding:'7px 10px',borderRadius:'7px',border:'1px solid #bbf7d0'}}>
+                              <div style={{fontSize:'9px',color:'#6b7280',fontWeight:700,textTransform:'uppercase'}}>{f.label}</div>
+                              <div style={{fontSize:'12px',fontWeight:800,color:'#111827'}}>{f.value}</div>
+                            </div>
+                          ));
+                        })()}
                       </div>
                     </div>
                   )}
@@ -2290,44 +2389,6 @@ export default function ShopPage() {
                   />
                 </div>
 
-                {/* Total Amount Summary Card */}
-                <div style={{padding: '1.5rem',
-                  background: 'linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%)',
-                  borderRadius: '12px',
-                  border: '1px solid #93c5fd',
-                  textAlign: 'center',}}>
-                  <p style={{fontSize: '0.75rem',
-                    fontWeight: '800',
-                    color: '#1e40af',
-                    margin: '0 0 0.75rem 0',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.08em',}}>
-                    Total Amount
-                  </p>
-                  <p style={{fontSize: '1.75rem',
-                    fontWeight: '900',
-                    color: '#2563eb',
-                    margin: 0,}}>
-                    {(() => {
-                      const mainAmount = parseFloat(paymentAmount) || 0
-                      const additionalBankTotal = additionalBanks.reduce((sum, bank) => sum + (parseFloat(bank.amount) || 0), 0)
-                      const total = mainAmount + additionalBankTotal
-                      return total.toLocaleString('en-US', { minimumFractionDigits: 2 })
-                    })()}
-                  </p>
-                  {additionalBanks.length > 0 && (
-                    <div style={{marginTop: '0.75rem', fontSize: '0.75rem', color: '#475569'}}>
-                      <p style={{margin: '0.25rem 0', fontWeight: '600'}}>
-                        {selectedBank}: {parseFloat(paymentAmount || '0').toLocaleString('en-US', { minimumFractionDigits: 2 })}
-                      </p>
-                      {additionalBanks.map((bank, idx) => (
-                        <p key={idx} style={{margin: '0.25rem 0', fontWeight: '600'}}>
-                          {bank.bank}: {parseFloat(bank.amount || '0').toLocaleString('en-US', { minimumFractionDigits: 2 })}
-                        </p>
-                      ))}
-                    </div>
-                  )}
-                </div>
               </div>
             </div>
 
@@ -2369,9 +2430,9 @@ export default function ShopPage() {
               </button>
               <button
                 onClick={handlePaymentRequest}
-                disabled={!paymentAmount || !paymentReference.trim() || additionalBanks.some(bank => !bank.reason || !bank.reason.trim())}
+                disabled={!paymentAmount || !paymentReference.trim() || additionalBanks.some(bank => !bank.reason || !bank.reason.trim()) || (selectedBank !== 'Cash' && verifyStatus !== 'verified')}
                 style={{padding: '1rem 1.5rem',
-                  background: (!paymentAmount || !paymentReference.trim() || additionalBanks.some(bank => !bank.reason || !bank.reason.trim()))
+                  background: (!paymentAmount || !paymentReference.trim() || additionalBanks.some(bank => !bank.reason || !bank.reason.trim()) || (selectedBank !== 'Cash' && verifyStatus !== 'verified'))
                     ? '#94a3b8'
                     : 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
                   color: 'white',
@@ -2379,22 +2440,22 @@ export default function ShopPage() {
                   borderRadius: '10px',
                   fontWeight: '800',
                   fontSize: '0.9rem',
-                  cursor: (!paymentAmount || !paymentReference.trim() || additionalBanks.some(bank => !bank.reason || !bank.reason.trim()))
+                  cursor: (!paymentAmount || !paymentReference.trim() || additionalBanks.some(bank => !bank.reason || !bank.reason.trim()) || (selectedBank !== 'Cash' && verifyStatus !== 'verified'))
                     ? 'not-allowed'
                     : 'pointer',
                   transition: 'all 0.3s ease',
                   textTransform: 'uppercase',
                   letterSpacing: '0.06em',
-                  opacity: (!paymentAmount || !paymentReference.trim() || additionalBanks.some(bank => !bank.reason || !bank.reason.trim()))
+                  opacity: (!paymentAmount || !paymentReference.trim() || additionalBanks.some(bank => !bank.reason || !bank.reason.trim()) || (selectedBank !== 'Cash' && verifyStatus !== 'verified'))
                     ? 0.6
                     : 1,}}
                 onMouseEnter={(e) => {
-                  if (!paymentAmount || !paymentReference.trim() || additionalBanks.some(bank => !bank.reason || !bank.reason.trim())) return
+                  if (!paymentAmount || !paymentReference.trim() || additionalBanks.some(bank => !bank.reason || !bank.reason.trim()) || (selectedBank !== 'Cash' && verifyStatus !== 'verified')) return
                   e.currentTarget.style.transform = 'translateY(-2px)'
                   e.currentTarget.style.boxShadow = '0 12px 24px rgba(37, 99, 235, 0.35)'
                 }}
                 onMouseLeave={(e) => {
-                  if (!paymentAmount || !paymentReference.trim() || additionalBanks.some(bank => !bank.reason || !bank.reason.trim())) return
+                  if (!paymentAmount || !paymentReference.trim() || additionalBanks.some(bank => !bank.reason || !bank.reason.trim()) || (selectedBank !== 'Cash' && verifyStatus !== 'verified')) return
                   e.currentTarget.style.transform = 'translateY(0)'
                   e.currentTarget.style.boxShadow = 'none'
                 }}

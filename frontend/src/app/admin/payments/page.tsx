@@ -16,6 +16,7 @@ interface ConfirmedTransaction {
   status: 'Approved' | 'Pending' | 'Rejected'
   approvalStatus?: 'pending' | 'approved' | 'rejected'
   bank?: string
+  receiverName?: string // Receiver name from verified payment
   reason?: string
   paymentNotes?: string
   isMultiBankPayment?: boolean
@@ -114,27 +115,38 @@ export default function PaymentsPage() {
         if (storedPaymentRequests) {
           try {
             const paymentRequests = JSON.parse(storedPaymentRequests)
+            console.log('📋 Loading Payment Requests from localStorage:', paymentRequests.slice(-2))
             if (Array.isArray(paymentRequests)) {
-              transactions = paymentRequests.map((request: any) => ({
-                id: request.id || Math.random(),
-                customer: request.customerName || request.customer || 'Unknown',
-                type: request.type || 'Payment',
-                amount: String(request.amount || 0),
-                additional: request.additional || '',
-                additionalAmount: request.additionalAmount || '',
-                date: new Date(request.date || request.createdAt || request.requestedAt || new Date()).toLocaleString('en-US', {
-                  year: 'numeric', month: '2-digit', day: '2-digit',
-                  hour: '2-digit', minute: '2-digit', hour12: false
-                }),
-                status: request.status === 'Approved' ? 'Approved' : request.status === 'Rejected' ? 'Rejected' : 'Pending',
-                approvalStatus: request.approvalStatus || (request.status === 'Approved' ? 'approved' : request.status === 'Rejected' ? 'rejected' : 'pending'),
-                bank: request.bank || '',
-                reason: request.reason || '',
-                paymentNotes: request.paymentNotes || '',
-                items: request.items || [],
-                isRefund: request.isRefund || false,
-                source: request.source || 'warehouse',
-              }))
+              transactions = paymentRequests.map((request: any) => {
+                console.log('🔍 Raw request data:', {
+                  id: request.id,
+                  customerName: request.customerName,
+                  receiverName: request.receiverName,
+                  bank: request.bank,
+                  hasReceiverName: 'receiverName' in request
+                })
+                return {
+                  id: request.id || Math.random(),
+                  customer: request.customerName || request.customer || 'Unknown',
+                  type: request.type || 'Payment',
+                  amount: String(request.amount || 0),
+                  additional: request.additional || '',
+                  additionalAmount: request.additionalAmount || '',
+                  date: new Date(request.date || request.createdAt || request.requestedAt || new Date()).toLocaleString('en-US', {
+                    year: 'numeric', month: '2-digit', day: '2-digit',
+                    hour: '2-digit', minute: '2-digit', hour12: false
+                  }),
+                  status: request.status === 'Approved' ? 'Approved' : request.status === 'Rejected' ? 'Rejected' : 'Pending',
+                  approvalStatus: request.approvalStatus || (request.status === 'Approved' ? 'approved' : request.status === 'Rejected' ? 'rejected' : 'pending'),
+                  bank: request.bank || '',
+                  receiverName: request.receiverName || '', // 🎯 ADD RECEIVER NAME HERE
+                  reason: request.reason || '',
+                  paymentNotes: request.paymentNotes || '',
+                  items: request.items || [],
+                  isRefund: request.isRefund || false,
+                  source: request.source || 'warehouse',
+                }
+              })
               // Also load approved/rejected warehouse transactions from confirmed_transactions
               const storedConfirmed = localStorage.getItem('confirmed_transactions')
               if (storedConfirmed) {
@@ -210,6 +222,7 @@ export default function PaymentsPage() {
                 status: payment.status === 'Approved' ? 'Approved' : payment.status === 'Rejected' ? 'Rejected' : 'Pending',
                 approvalStatus: payment.status === 'Approved' ? 'approved' : payment.status === 'Rejected' ? 'rejected' : 'pending',
                 bank: payment.bank || '',
+                receiverName: payment.receiverName || '', // 🎯 ADD RECEIVER NAME HERE
                 reason: payment.reason || '',
                 paymentNotes: payment.paymentNotes || '',
               }))
@@ -620,6 +633,10 @@ export default function PaymentsPage() {
   }
 
   const openTransactionModal = (transaction: ConfirmedTransaction) => {
+    console.log('🔍 ADMIN - Opening Payment Details Modal')
+    console.log('🔍 ADMIN - Full Transaction Object:', transaction)
+    console.log('🔍 ADMIN - Receiver Name Field:', transaction.receiverName)
+    console.log('🔍 ADMIN - Bank Field:', transaction.bank)
     setSelectedTransaction(transaction)
     setShowTransactionModal(true)
   }
@@ -1636,7 +1653,7 @@ export default function PaymentsPage() {
               borderTopLeftRadius: '12px',
               borderTopRightRadius: '12px'
             }}>
-              <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: '700' }}>Transaction ID</h3>
+              <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: '700' }}>Payment Details</h3>
               <button
                 onClick={() => setShowTransactionModal(false)}
                 style={{
@@ -1665,6 +1682,7 @@ export default function PaymentsPage() {
               </button>
             </div>
             <div style={{ padding: '2rem' }}>
+              {/* Payer */}
               <div style={{
                 background: '#f0fdf4',
                 border: '2px solid #bbf7d0',
@@ -1673,23 +1691,68 @@ export default function PaymentsPage() {
                 marginBottom: '1rem'
               }}>
                 <p style={{ margin: '0 0 0.5rem 0', fontSize: '0.85rem', color: '#6b7280', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                  Customer
+                  👤 Payer
                 </p>
                 <p style={{ margin: 0, fontSize: '1.1rem', color: '#111827', fontWeight: '700' }}>
                   {selectedTransaction.customer}
                 </p>
               </div>
+
+              {/* Amount */}
               <div style={{
-                background: '#f0fdf4',
-                border: '2px solid #bbf7d0',
+                background: '#eff6ff',
+                border: '2px solid #bfdbfe',
+                borderRadius: '8px',
+                padding: '1.5rem',
+                marginBottom: '1rem'
+              }}>
+                <p style={{ margin: '0 0 0.5rem 0', fontSize: '0.85rem', color: '#6b7280', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                  💰 Amount
+                </p>
+                <p style={{ margin: 0, fontSize: '1.3rem', color: '#1e40af', fontWeight: '700' }}>
+                  {selectedTransaction.amount} ETB
+                </p>
+              </div>
+
+              {/* Receiver */}
+              <div style={{
+                background: '#fef3c7',
+                border: '2px solid #fde68a',
+                borderRadius: '8px',
+                padding: '1.5rem',
+                marginBottom: '1rem'
+              }}>
+                <p style={{ margin: '0 0 0.5rem 0', fontSize: '0.85rem', color: '#6b7280', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                  🏦 Receiver
+                </p>
+                <p style={{ margin: 0, fontSize: '1.1rem', color: selectedTransaction.receiverName ? '#111827' : '#6b7280', fontWeight: '700', fontStyle: selectedTransaction.receiverName ? 'normal' : 'italic' }}>
+                  {selectedTransaction.receiverName || 'Not Verified'}
+                </p>
+                {!selectedTransaction.receiverName && (
+                  <p style={{ margin: '0.5rem 0 0 0', fontSize: '0.75rem', color: '#92400e', fontWeight: '500' }}>
+                    ⚠️ Payment was not verified or created before receiver name feature
+                  </p>
+                )}
+              </div>
+
+              {/* Date */}
+              <div style={{
+                background: '#fce7f3',
+                border: '2px solid #fbcfe8',
                 borderRadius: '8px',
                 padding: '1.5rem'
               }}>
                 <p style={{ margin: '0 0 0.5rem 0', fontSize: '0.85rem', color: '#6b7280', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                  Transaction ID
+                  📅 Date
                 </p>
-                <p style={{ margin: 0, fontSize: '1.3rem', color: '#16a34a', fontWeight: '700', fontFamily: 'monospace', wordBreak: 'break-all' }}>
-                  {selectedTransaction.reason}
+                <p style={{ margin: 0, fontSize: '1.1rem', color: '#111827', fontWeight: '700' }}>
+                  {new Date(selectedTransaction.date).toLocaleDateString('en-US', { 
+                    year: 'numeric', 
+                    month: 'long', 
+                    day: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                  })}
                 </p>
               </div>
             </div>

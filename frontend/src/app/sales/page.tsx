@@ -1737,6 +1737,37 @@ export default function SalesDashboard() {
 
               <div style={{ flex: 1, overflowY: 'auto', padding: '2rem' }}>
                 <div style={{ display: 'grid', gap: '1.5rem' }}>
+                  
+                  {/* Simple Items Price Display - Clean & Visible */}
+                  {(() => {
+                    // Calculate total items price from selected customer's duplicates
+                    const allDuplicates = uploadedCustomers.filter(c => c.name === selectedCustomer?.name) || []
+                    const totalItemsPrice = allDuplicates.reduce((sum: number, item: any) => {
+                      const price = parseFloat(String(item['Selling Price'] || item['selling price'] || item['Price'] || item['price'] || 0))
+                      const qty = parseFloat(String(item['Total Qty'] || item['total qty'] || item['Qty'] || item['qty'] || item['Quantity'] || item['quantity'] || 1))
+                      return sum + (price * qty)
+                    }, 0)
+
+                    return (
+                      <div style={{
+                        padding: '1rem 1.25rem',
+                        background: '#f8fafc',
+                        borderRadius: '10px',
+                        border: '1px solid #e2e8f0',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                      }}>
+                        <span style={{fontSize: '0.9rem', fontWeight: '600', color: '#64748b'}}>
+                          Total Items Price
+                        </span>
+                        <span style={{fontSize: '1.1rem', fontWeight: '800', color: '#0f172a'}}>
+                          {totalItemsPrice > 0 ? totalItemsPrice.toLocaleString('en-US', { minimumFractionDigits: 2 }) : '0.00'} ETB
+                        </span>
+                      </div>
+                    )
+                  })()}
+
                   <div>
                     <label style={{
                       fontSize: '0.85rem',
@@ -1876,9 +1907,11 @@ export default function SalesDashboard() {
                               })
                               clearTimeout(tid)
                               const result = await res.json()
+                              console.log('🔍 DEBUG - Verification Result:', result)
                               if (result.success && result.verified) {
                                 setVerifyStatus('verified'); setVerifyData(result.data)
-                                if (result.data?.amount) setPaymentAmount(String(result.data.amount))
+                                console.log('🔍 DEBUG - Stored Verify Data:', result.data)
+                                console.log('🔍 DEBUG - Receiver Name from Verify:', result.data?.receiver_name)
                                 // Save account number for future use
                                 if (verifyAccount.trim()) {
                                   const updated = [verifyAccount.trim(), ...savedAccounts.filter(a => a !== verifyAccount.trim())].slice(0, 10)
@@ -2344,49 +2377,6 @@ export default function SalesDashboard() {
                     />
                   </div>
 
-                  <div style={{
-                    padding: '1.5rem',
-                    background: 'linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%)',
-                    borderRadius: '12px',
-                    border: '1px solid #93c5fd',
-                    textAlign: 'center',
-                  }}>
-                    <p style={{
-                      fontSize: '0.75rem',
-                      fontWeight: '800',
-                      color: '#1e40af',
-                      margin: '0 0 0.75rem 0',
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.08em',
-                    }}>
-                      Total Amount
-                    </p>
-                    <p style={{
-                      fontSize: '1.75rem',
-                      fontWeight: '900',
-                      color: '#2563eb',
-                      margin: 0,
-                    }}>
-                      {(() => {
-                        const mainAmount = parseFloat(paymentAmount) || 0
-                        const additionalBankTotal = additionalBanks.reduce((sum, bank) => sum + (parseFloat(bank.amount) || 0), 0)
-                        const total = mainAmount + additionalBankTotal
-                        return total.toLocaleString('en-US', { minimumFractionDigits: 2 })
-                      })()}
-                    </p>
-                    {additionalBanks.length > 0 && (
-                      <div style={{ marginTop: '0.75rem', fontSize: '0.75rem', color: '#475569' }}>
-                        <p style={{ margin: '0.25rem 0', fontWeight: '600' }}>
-                          {selectedBank}: {parseFloat(paymentAmount || '0').toLocaleString('en-US', { minimumFractionDigits: 2 })}
-                        </p>
-                        {additionalBanks.map((bank, idx) => (
-                          <p key={idx} style={{ margin: '0.25rem 0', fontWeight: '600' }}>
-                            {bank.bank}: {parseFloat(bank.amount || '0').toLocaleString('en-US', { minimumFractionDigits: 2 })}
-                          </p>
-                        ))}
-                      </div>
-                    )}
-                  </div>
                 </div>
               </div>
 
@@ -2480,6 +2470,9 @@ export default function SalesDashboard() {
                       const isCash = selectedBank === 'Cash'
                       const autoApprove = !isCash // Bank transfers are auto-approved
                       
+                      console.log('🔍 DEBUG - Verify Data:', verifyData)
+                      console.log('🔍 DEBUG - Receiver Name:', verifyData?.receiver_name)
+                      
                       // Main bank payment
                       transactions.push({
                         id: Date.now(),
@@ -2488,6 +2481,7 @@ export default function SalesDashboard() {
                         customerName: selectedCustomer.name,
                         amount: paymentAmount,
                         bank: selectedBank,
+                        receiverName: verifyData?.receiver_name || '', // ONLY store verified receiver name
                         reason: paymentReference,
                         additional: additionalPayment,
                         status: autoApprove ? 'Approved' : 'Pending',
@@ -2510,6 +2504,8 @@ export default function SalesDashboard() {
                           _allDuplicates: allDuplicates,
                         },
                       })
+                      
+                      console.log('🔍 DEBUG - Transaction Created:', transactions[0])
                       
                       // Additional bank payments
                       additionalBanks.forEach((bankPayment, index) => {
@@ -2695,10 +2691,10 @@ export default function SalesDashboard() {
                       setPaymentNotes('')
                     }
                   }}
-                  disabled={!paymentAmount || !paymentReference.trim() || additionalBanks.some(bank => !bank.reason || !bank.reason.trim())}
+                  disabled={!paymentAmount || !paymentReference.trim() || additionalBanks.some(bank => !bank.reason || !bank.reason.trim()) || (selectedBank !== 'Cash' && verifyStatus !== 'verified')}
                   style={{
                     padding: '1rem',
-                    background: (!paymentAmount || !paymentReference.trim() || additionalBanks.some(bank => !bank.reason || !bank.reason.trim()))
+                    background: (!paymentAmount || !paymentReference.trim() || additionalBanks.some(bank => !bank.reason || !bank.reason.trim()) || (selectedBank !== 'Cash' && verifyStatus !== 'verified'))
                       ? '#94a3b8' 
                       : verifyStatus === 'verified' ? 'linear-gradient(135deg, #22c55e 0%, #16a34a 100%)'
                       : 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
@@ -2707,24 +2703,24 @@ export default function SalesDashboard() {
                     borderRadius: '10px',
                     fontWeight: '800',
                     fontSize: '0.9rem',
-                    cursor: (!paymentAmount || !paymentReference.trim() || additionalBanks.some(bank => !bank.reason || !bank.reason.trim()))
+                    cursor: (!paymentAmount || !paymentReference.trim() || additionalBanks.some(bank => !bank.reason || !bank.reason.trim()) || (selectedBank !== 'Cash' && verifyStatus !== 'verified'))
                       ? 'not-allowed' 
                       : 'pointer',
                     transition: 'all 0.3s ease',
                     textTransform: 'uppercase',
                     letterSpacing: '0.06em',
                     padding: '1rem 1.5rem',
-                    opacity: (!paymentAmount || !paymentReference.trim() || additionalBanks.some(bank => !bank.reason || !bank.reason.trim())) 
+                    opacity: (!paymentAmount || !paymentReference.trim() || additionalBanks.some(bank => !bank.reason || !bank.reason.trim()) || (selectedBank !== 'Cash' && verifyStatus !== 'verified')) 
                       ? 0.6 
                       : 1,
                   }}
                   onMouseEnter={(e) => {
-                    if (!paymentAmount || !paymentReference.trim() || additionalBanks.some(bank => !bank.reason || !bank.reason.trim())) return
+                    if (!paymentAmount || !paymentReference.trim() || additionalBanks.some(bank => !bank.reason || !bank.reason.trim()) || (selectedBank !== 'Cash' && verifyStatus !== 'verified')) return
                     e.currentTarget.style.transform = 'translateY(-2px)'
                     e.currentTarget.style.boxShadow = '0 12px 24px rgba(37, 99, 235, 0.35)'
                   }}
                   onMouseLeave={(e) => {
-                    if (!paymentAmount || !paymentReference.trim() || additionalBanks.some(bank => !bank.reason || !bank.reason.trim())) return
+                    if (!paymentAmount || !paymentReference.trim() || additionalBanks.some(bank => !bank.reason || !bank.reason.trim()) || (selectedBank !== 'Cash' && verifyStatus !== 'verified')) return
                     e.currentTarget.style.transform = 'translateY(0)'
                     e.currentTarget.style.boxShadow = 'none'
                   }}
