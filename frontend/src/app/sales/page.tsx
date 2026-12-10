@@ -3831,11 +3831,10 @@ export default function SalesDashboard() {
                     <>
                       {allCopies.map((copy: any, copyIndex: number) => {
                         const itemName = copy['ITEM NAME'] || copy.itemName || copy['item name'] || copy.name || 'Unknown Item'
-                        const customer = copy.CUSTOMER || copy.customer || copy.Customer || customerName
-                        const totalQty = parseFloat(copy['Total Qty'] || copy['TOTAL QTY'] || copy.totalQty || copy.QUANTITY || copy.quantity || copy.qty || 0)
-                        const sellingPrice = parseFloat(copy['SELLING PRICE'] || copy.sellingPrice || copy['Selling Price'] || copy['selling price'] || copy.price || 0)
-                        const total = parseFloat(copy.TOTAL || copy.total || copy.Total || 0)
-                        const discount = parseFloat(copy.DISCOUNT || copy.discount || copy.Discount || 0)
+                        const quantity = parseFloat(copy.QUANTITY || copy.quantity || copy.qty || 0)
+                        const sellingPrice = parseFloat(copy['SELLING PRICE'] || copy.sellingPrice || copy.price || 0)
+                        const total = parseFloat(copy.TOTAL || copy.total || 0)
+                        const totalPurchase = parseFloat(copy['TOTAL PURCHASE'] || copy.totalPurchase || 0)
                         
                         return (
                           <div key={copyIndex} style={{ padding: '1.5rem', background: copyIndex === 0 ? 'linear-gradient(135deg, #dbeafe 0%, #eff6ff 100%)' : '#f8fafc', borderRadius: '12px', border: copyIndex === 0 ? '2px solid #93c5fd' : '1px solid #e2e8f0', position: 'relative', marginBottom: allCopies.length > 1 ? '1rem' : '1.5rem' }}>
@@ -3845,36 +3844,41 @@ export default function SalesDashboard() {
                               </div>
                             )}
                             <div style={{ display: 'grid', gap: '1rem', marginTop: allCopies.length > 1 && copyIndex === 0 ? '1.5rem' : '0' }}>
+                              {/* Item Name */}
                               <div style={{ padding: '0.85rem 1rem', background: 'rgba(255, 255, 255, 0.6)', borderRadius: '10px', border: '1px solid rgba(255, 255, 255, 0.8)' }}>
                                 <p style={{ fontSize: '0.7rem', fontWeight: '800', color: '#e11d48', margin: '0 0 0.35rem 0', textTransform: 'uppercase', letterSpacing: '0.05em' }}>ITEM NAME</p>
                                 <p style={{ fontSize: '0.95rem', fontWeight: '800', color: '#1f2937', margin: 0 }}>{itemName}</p>
                               </div>
-                              <div style={{ padding: '0.85rem 1rem', background: 'rgba(255, 255, 255, 0.6)', borderRadius: '10px', border: '1px solid rgba(255, 255, 255, 0.8)' }}>
-                                <p style={{ fontSize: '0.7rem', fontWeight: '800', color: '#7c3aed', margin: '0 0 0.35rem 0', textTransform: 'uppercase', letterSpacing: '0.05em' }}>CUSTOMER</p>
-                                <p style={{ fontSize: '0.95rem', fontWeight: '800', color: '#1f2937', margin: 0 }}>{customer}</p>
-                              </div>
-                              {totalQty > 0 && (
+                              
+                              {/* Quantity */}
+                              {quantity > 0 && (
                                 <div style={{ padding: '0.85rem 1rem', background: 'rgba(255, 255, 255, 0.6)', borderRadius: '10px', border: '1px solid rgba(255, 255, 255, 0.8)' }}>
-                                  <p style={{ fontSize: '0.7rem', fontWeight: '800', color: '#059669', margin: '0 0 0.35rem 0', textTransform: 'uppercase', letterSpacing: '0.05em' }}>TOTAL QTY</p>
-                                  <p style={{ fontSize: '0.95rem', fontWeight: '800', color: '#1f2937', margin: 0 }}>{totalQty}</p>
+                                  <p style={{ fontSize: '0.7rem', fontWeight: '800', color: '#059669', margin: '0 0 0.35rem 0', textTransform: 'uppercase', letterSpacing: '0.05em' }}>QUANTITY</p>
+                                  <p style={{ fontSize: '0.95rem', fontWeight: '800', color: '#1f2937', margin: 0 }}>{quantity}</p>
                                 </div>
                               )}
+                              
+                              {/* Selling Price */}
                               {sellingPrice > 0 && (
                                 <div style={{ padding: '0.85rem 1rem', background: 'rgba(255, 255, 255, 0.6)', borderRadius: '10px', border: '1px solid rgba(255, 255, 255, 0.8)' }}>
-                                  <p style={{ fontSize: '0.7rem', fontWeight: '800', color: '#06b6d4', margin: '0 0 0.35rem 0', textTransform: 'uppercase', letterSpacing: '0.05em' }}>SELLING PRICE</p>
-                                  <p style={{ fontSize: '0.95rem', fontWeight: '800', color: '#1f2937', margin: 0 }}>{sellingPrice.toLocaleString()} ??</p>
+                                  <p style={{ fontSize: '0.7rem', fontWeight: '800', color: '#2563eb', margin: '0 0 0.35rem 0', textTransform: 'uppercase', letterSpacing: '0.05em' }}>SELLING PRICE</p>
+                                  <p style={{ fontSize: '0.95rem', fontWeight: '800', color: '#1f2937', margin: 0 }}>{sellingPrice.toLocaleString()} ብር</p>
                                 </div>
                               )}
+                              
+                              {/* Total */}
                               {total > 0 && (
                                 <div style={{ padding: '0.85rem 1rem', background: 'rgba(255, 255, 255, 0.6)', borderRadius: '10px', border: '1px solid rgba(255, 255, 255, 0.8)' }}>
-                                  <p style={{ fontSize: '0.7rem', fontWeight: '800', color: '#059669', margin: '0 0 0.35rem 0', textTransform: 'uppercase', letterSpacing: '0.05em' }}>TOTAL</p>
-                                  <p style={{ fontSize: '0.95rem', fontWeight: '800', color: '#1f2937', margin: 0 }}>{total.toLocaleString()} ??</p>
+                                  <p style={{ fontSize: '0.7rem', fontWeight: '800', color: '#7c3aed', margin: '0 0 0.35rem 0', textTransform: 'uppercase', letterSpacing: '0.05em' }}>TOTAL</p>
+                                  <p style={{ fontSize: '0.95rem', fontWeight: '800', color: '#1f2937', margin: 0 }}>{total.toLocaleString()} ብር</p>
                                 </div>
                               )}
-                              {discount > 0 && (
+                              
+                              {/* Total Purchase */}
+                              {totalPurchase > 0 && (
                                 <div style={{ padding: '0.85rem 1rem', background: 'rgba(255, 255, 255, 0.6)', borderRadius: '10px', border: '1px solid rgba(255, 255, 255, 0.8)' }}>
-                                  <p style={{ fontSize: '0.7rem', fontWeight: '800', color: '#f97316', margin: '0 0 0.35rem 0', textTransform: 'uppercase', letterSpacing: '0.05em' }}>DISCOUNT</p>
-                                  <p style={{ fontSize: '0.95rem', fontWeight: '800', color: '#1f2937', margin: 0 }}>{discount.toLocaleString()} ??</p>
+                                  <p style={{ fontSize: '0.7rem', fontWeight: '800', color: '#dc2626', margin: '0 0 0.35rem 0', textTransform: 'uppercase', letterSpacing: '0.05em' }}>TOTAL PURCHASE</p>
+                                  <p style={{ fontSize: '0.95rem', fontWeight: '800', color: '#1f2937', margin: 0 }}>{totalPurchase.toLocaleString()} ብር</p>
                                 </div>
                               )}
                             </div>
