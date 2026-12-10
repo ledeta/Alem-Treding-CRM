@@ -3798,604 +3798,90 @@ export default function SalesDashboard() {
                   </h3>
                 </div>
 
-                {/* Customer Data - All Copies from Excel */}
+                {/* Customer Details Section - EXACT FORMAT FROM SHOP PAGE */}
                 {(() => {
                   const customer = selectedRejectedTransaction.customer
                   const customerData = selectedRejectedTransaction.customerData || customer
-                  const allDuplicates = customerData?._allDuplicates || customer?._allDuplicates || []
+                  const customerName = customer?.name || customerData?.name || selectedRejectedTransaction.customerName || 'Unknown Customer'
                   
-                  // AGGRESSIVE DEBUG - Log everything
-                  console.log('🔥 AGGRESSIVE DEBUG - Full Transaction:', JSON.stringify(selectedRejectedTransaction, null, 2))
-                  console.log('🔥 customer:', customer)
-                  console.log('🔥 customerData:', customerData)
-                  console.log('🔥 allDuplicates length:', allDuplicates.length)
-                  console.log('🔥 items:', selectedRejectedTransaction.items)
-                  
-                  // ULTRA AGGRESSIVE: Try every possible location for Excel data
-                  let excelDataSource = null
-                  let excelData = []
-                  
-                  // Try 1: allDuplicates
-                  if (allDuplicates.length > 0) {
-                    excelDataSource = 'allDuplicates'
-                    excelData = allDuplicates
-                    console.log('✅ Found data in allDuplicates')
-                  }
-                  // Try 2: customerData direct fields
-                  else if (customerData) {
-                    const directFields = Object.entries(customerData)
-                      .filter(([key]) => !key.startsWith('_') && !['name', 'matched', 'inDatabase'].includes(key))
-                      .filter(([, value]) => {
-                        if (value === null || value === undefined) return false
-                        if (typeof value === 'object') return false
-                        return String(value).trim().length > 0
-                      })
-                    
-                    if (directFields.length > 0) {
-                      excelDataSource = 'customerData direct fields'
-                      // Convert to object for display
-                      excelData = [Object.fromEntries(directFields)]
-                      console.log('✅ Found data in customerData direct fields:', directFields)
-                    }
-                  }
-                  // Try 3: customer direct fields
-                  if (excelData.length === 0 && customer) {
-                    const directFields = Object.entries(customer)
-                      .filter(([key]) => !key.startsWith('_') && !['name', 'matched', 'inDatabase'].includes(key))
-                      .filter(([, value]) => {
-                        if (value === null || value === undefined) return false
-                        if (typeof value === 'object') return false
-                        return String(value).trim().length > 0
-                      })
-                    
-                    if (directFields.length > 0) {
-                      excelDataSource = 'customer direct fields'
-                      excelData = [Object.fromEntries(directFields)]
-                      console.log('✅ Found data in customer direct fields:', directFields)
-                    }
+                  let allCopies = []
+                  if (customerData?._allDuplicates && Array.isArray(customerData._allDuplicates)) {
+                    allCopies = customerData._allDuplicates
+                  } else if (customer?._allDuplicates && Array.isArray(customer._allDuplicates)) {
+                    allCopies = customer._allDuplicates
+                  } else if (Array.isArray(customerData)) {
+                    allCopies = customerData
+                  } else if (Array.isArray(customer)) {
+                    allCopies = customer
+                  } else if (selectedRejectedTransaction.items && Array.isArray(selectedRejectedTransaction.items)) {
+                    allCopies = selectedRejectedTransaction.items
                   }
                   
-                  console.log('🔥 Final excelDataSource:', excelDataSource)
-                  console.log('🔥 Final excelData:', excelData)
-                  
-                  // DISPLAY EXCEL DATA if we found any
-                  if (excelData.length > 0) {
-                    return excelData.map((duplicate: any, idx: number) => (
-                      <div key={idx} style={{
-                        marginBottom: '24px',
-                        padding: '16px',
-                        background: idx === 0 ? 'linear-gradient(135deg, #dbeafe 0%, #eff6ff 100%)' : '#f8fafc',
-                        borderRadius: '12px',
-                        border: idx === 0 ? '2px solid #93c5fd' : '1px solid #e2e8f0',
-                      }}>
-                        {excelData.length > 1 && (
-                          <div style={{
-                            display: 'inline-block',
-                            background: '#3b82f6',
-                            color: 'white',
-                            padding: '4px 12px',
-                            borderRadius: '6px',
-                            fontSize: '11px',
-                            fontWeight: 800,
-                            marginBottom: '12px',
-                          }}>
-                            Copy {idx + 1} of {excelData.length}
-                          </div>
-                        )}
-                        
-                        <div style={{
-                          fontSize: '10px',
-                          fontWeight: 700,
-                          color: '#64748b',
-                          marginBottom: '12px',
-                          textTransform: 'uppercase',
-                        }}>
-                          Data Source: {excelDataSource}
-                        </div>
-                        
-                        <div style={{ display: 'grid', gap: '12px' }}>
-                          {Object.entries(duplicate)
-                            .filter(([key]) => !key.startsWith('_') && !['name', 'matched', 'inDatabase'].includes(key))
-                            .map(([key, value]) => {
-                              if (value === null || value === undefined || typeof value === 'object') return null
-                              const stringValue = String(value).trim()
-                              if (!stringValue) return null
-                              
-                              const lowerKey = key.toLowerCase()
-                              const isItemName = lowerKey.includes('item') || lowerKey.includes('product')
-                              const isQuantity = lowerKey.includes('quantity') || lowerKey.includes('qty')
-                              const isPrice = lowerKey.includes('price') || lowerKey.includes('rate') || lowerKey.includes('selling')
-                              const isTotal = lowerKey.includes('total')
-                              
-                              let bgColor = '#f8fafc'
-                              let textColor = '#0f172a'
-                              
-                              if (isItemName) {
-                                bgColor = 'linear-gradient(135deg, #dbeafe 0%, #eff6ff 100%)'
-                                textColor = '#1e40af'
-                              } else if (isQuantity) {
-                                bgColor = 'linear-gradient(135deg, #fef3c7 0%, #fef9c3 100%)'
-                                textColor = '#92400e'
-                              } else if (isPrice) {
-                                bgColor = 'linear-gradient(135deg, #d1fae5 0%, #ecfdf5 100%)'
-                                textColor = '#065f46'
-                              } else if (isTotal) {
-                                bgColor = 'linear-gradient(135deg, #e9d5ff 0%, #f3e8ff 100%)'
-                                textColor = '#6b21a8'
-                              }
-                              
-                              return (
-                                <div key={key} style={{
-                                  background: bgColor,
-                                  padding: '12px',
-                                  borderRadius: '8px',
-                                  border: '2px solid rgba(0,0,0,0.05)'
-                                }}>
-                                  <div style={{
-                                    fontSize: '10px',
-                                    fontWeight: 700,
-                                    color: '#64748b',
-                                    textTransform: 'uppercase',
-                                    marginBottom: '4px',
-                                    letterSpacing: '0.05em'
-                                  }}>
-                                    {key}
-                                  </div>
-                                  <div style={{
-                                    fontSize: '15px',
-                                    fontWeight: 800,
-                                    color: textColor,
-                                    wordBreak: 'break-word'
-                                  }}>
-                                    {stringValue}
-                                  </div>
-                                </div>
-                              )
-                            })}
-                        </div>
-                      </div>
-                    ))
-                  }
-                  
-                  // Fallback: if no Excel data found anywhere, use items array
-                  if (allDuplicates.length === 0) {
-                    const items = selectedRejectedTransaction.items || []
-                    
-                    console.log('⚠️ NO EXCEL DATA FOUND - Falling back to items array')
-                    console.log('⚠️ Items array:', items)
-                    
-                    // EMERGENCY: Show raw transaction data for debugging
-                    if (items.length === 0) {
-                      return (
-                        <div style={{ marginBottom: '24px' }}>
-                          <div style={{
-                            padding: '1rem',
-                            textAlign: 'center',
-                            background: '#fef2f2',
-                            borderRadius: '12px',
-                            marginBottom: '16px'
-                          }}>
-                            <p style={{
-                              fontSize: '0.9rem',
-                              color: '#dc2626',
-                              margin: 0,
-                              fontWeight: 600
-                            }}>
-                              No item details available in standard locations.
-                            </p>
-                          </div>
-                          
-                          {/* EMERGENCY DEBUG DISPLAY */}
-                          <div style={{
-                            background: '#1f2937',
-                            color: '#10b981',
-                            padding: '16px',
-                            borderRadius: '12px',
-                            border: '2px solid #ef4444',
-                            fontFamily: 'monospace',
-                            fontSize: '11px',
-                            overflowX: 'auto',
-                            maxHeight: '400px',
-                            overflowY: 'auto'
-                          }}>
-                            <div style={{ color: '#ef4444', fontWeight: 800, marginBottom: '12px' }}>
-                              🚨 EMERGENCY DEBUG DATA:
-                            </div>
-                            <pre style={{ margin: 0, whiteSpace: 'pre-wrap' }}>
-                              {JSON.stringify(selectedRejectedTransaction, null, 2)}
-                            </pre>
-                          </div>
-                        </div>
-                      )
-                    }
-                    
-                    // Display items in simple format
+                  if (allCopies.length === 0) {
                     return (
-                      <div style={{ marginBottom: '24px' }}>
-                        <h4 style={{
-                          margin: '0 0 12px 0',
-                          fontSize: '11px',
-                          fontWeight: 800,
-                          color: '#0f172a',
-                          textTransform: 'uppercase',
-                          letterSpacing: '0.05em'
-                        }}>
-                          Items ({items.length})
-                        </h4>
-
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                          {items.map((item: any, index: number) => {
-                            const itemName = item.itemName || item.name || 'Unknown Item'
-                            const quantity = parseFloat(item.quantity || 0)
-                            const price = parseFloat(item.price || 0)
-                            const total = parseFloat(item.total || 0)
-                            
-                            return (
-                              <div
-                                key={index}
-                                style={{
-                                  background: 'white',
-                                  border: '2px solid #e2e8f0',
-                                  borderRadius: '12px',
-                                  padding: '16px',
-                                }}
-                              >
-                                <div style={{
-                                  display: 'inline-block',
-                                  background: '#3b82f6',
-                                  color: 'white',
-                                  padding: '4px 10px',
-                                  borderRadius: '6px',
-                                  fontSize: '11px',
-                                  fontWeight: 800,
-                                  marginBottom: '12px',
-                                }}>
-                                  Item #{index + 1}
-                                </div>
-
-                                <div style={{ marginBottom: '12px' }}>
-                                  <div style={{
-                                    fontSize: '10px',
-                                    fontWeight: 700,
-                                    color: '#64748b',
-                                    textTransform: 'uppercase',
-                                    marginBottom: '4px'
-                                  }}>
-                                    Item Name
-                                  </div>
-                                  <div style={{
-                                    fontSize: '16px',
-                                    fontWeight: 800,
-                                    color: '#0f172a'
-                                  }}>
-                                    {itemName}
-                                  </div>
-                                </div>
-
-                                <div style={{
-                                  display: 'grid',
-                                  gridTemplateColumns: 'repeat(3, 1fr)',
-                                  gap: '12px'
-                                }}>
-                                  <div style={{
-                                    background: '#f8fafc',
-                                    padding: '10px',
-                                    borderRadius: '8px'
-                                  }}>
-                                    <div style={{
-                                      fontSize: '10px',
-                                      fontWeight: 700,
-                                      color: '#64748b',
-                                      marginBottom: '4px'
-                                    }}>
-                                      Quantity
-                                    </div>
-                                    <div style={{
-                                      fontSize: '16px',
-                                      fontWeight: 800,
-                                      color: '#2563eb'
-                                    }}>
-                                      {quantity}
-                                    </div>
-                                  </div>
-
-                                  <div style={{
-                                    background: '#f8fafc',
-                                    padding: '10px',
-                                    borderRadius: '8px'
-                                  }}>
-                                    <div style={{
-                                      fontSize: '10px',
-                                      fontWeight: 700,
-                                      color: '#64748b',
-                                      marginBottom: '4px'
-                                    }}>
-                                      Price
-                                    </div>
-                                    <div style={{
-                                      fontSize: '14px',
-                                      fontWeight: 800,
-                                      color: '#059669'
-                                    }}>
-                                      {price.toLocaleString()} ብር
-                                    </div>
-                                  </div>
-
-                                  <div style={{
-                                    background: '#f8fafc',
-                                    padding: '10px',
-                                    borderRadius: '8px'
-                                  }}>
-                                    <div style={{
-                                      fontSize: '10px',
-                                      fontWeight: 700,
-                                      color: '#64748b',
-                                      marginBottom: '4px'
-                                    }}>
-                                      Total
-                                    </div>
-                                    <div style={{
-                                      fontSize: '14px',
-                                      fontWeight: 800,
-                                      color: '#7c3aed'
-                                    }}>
-                                      {total.toLocaleString()} ብር
-                                    </div>
-                                  </div>
-                                </div>
-                              </div>
-                            )
-                          })}
-                        </div>
-
-                        <div style={{
-                          marginTop: '16px',
-                          padding: '16px',
-                          background: 'linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%)',
-                          borderRadius: '12px',
-                          border: '2px solid #a7f3d0'
-                        }}>
-                          <div style={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center'
-                          }}>
-                            <span style={{
-                              fontSize: '13px',
-                              fontWeight: 800,
-                              color: '#059669',
-                              textTransform: 'uppercase',
-                            }}>
-                              Total ({items.length} items):
-                            </span>
-                            <span style={{
-                              fontSize: '20px',
-                              fontWeight: 900,
-                              color: '#059669'
-                            }}>
-                              {items.reduce((sum: number, item: any) => sum + parseFloat(item.total || 0), 0).toLocaleString()} ብር
-                            </span>
-                          </div>
-                        </div>
+                      <div style={{ padding: '1rem', textAlign: 'center', background: '#fef2f2', borderRadius: '12px', marginBottom: '1.5rem' }}>
+                        <p style={{ fontSize: '0.9rem', color: '#dc2626', margin: 0, fontWeight: 600 }}>
+                          No transaction details found for {customerName}
+                        </p>
                       </div>
                     )
                   }
-
+                  
                   return (
-                    <div style={{ marginBottom: '24px' }}>
-                      <h4 style={{
-                        margin: '0 0 12px 0',
-                        fontSize: '11px',
-                        fontWeight: 800,
-                        color: '#0f172a',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.05em'
-                      }}>
-                        Customer Data - All Copies from Excel ({allDuplicates.length})
-                      </h4>
-
-                      {/* All Customer Data Copies */}
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                        {allDuplicates.map((duplicate: any, index: number) => {
-                          const itemName = duplicate['ITEM NAME'] || duplicate.itemName || 'Unknown Item'
-                          const quantity = parseFloat(duplicate.QUANTITY || duplicate.quantity || 0)
-                          const sellingPrice = parseFloat(duplicate['SELLING PRICE'] || duplicate.sellingPrice || 0)
-                          const total = parseFloat(duplicate.TOTAL || duplicate.total || 0)
-                          const totalPurchase = parseFloat(duplicate['TOTAL PURCHASE'] || duplicate.totalPurchase || 0)
-                          
-                          return (
-                            <div
-                              key={index}
-                              style={{
-                                background: 'white',
-                                border: '2px solid #e2e8f0',
-                                borderRadius: '12px',
-                                padding: '16px',
-                                transition: 'all 0.2s'
-                              }}
-                            >
-                              {/* Copy Number Badge */}
-                              <div style={{
-                                display: 'inline-block',
-                                background: '#3b82f6',
-                                color: 'white',
-                                padding: '4px 10px',
-                                borderRadius: '6px',
-                                fontSize: '11px',
-                                fontWeight: 800,
-                                marginBottom: '12px',
-                                textTransform: 'uppercase',
-                                letterSpacing: '0.5px'
-                              }}>
-                                Copy #{index + 1}
+                    <>
+                      {allCopies.map((copy: any, copyIndex: number) => {
+                        const itemName = copy['ITEM NAME'] || copy.itemName || copy['item name'] || copy.name || 'Unknown Item'
+                        const customer = copy.CUSTOMER || copy.customer || copy.Customer || customerName
+                        const totalQty = parseFloat(copy['Total Qty'] || copy['TOTAL QTY'] || copy.totalQty || copy.QUANTITY || copy.quantity || copy.qty || 0)
+                        const sellingPrice = parseFloat(copy['SELLING PRICE'] || copy.sellingPrice || copy['Selling Price'] || copy['selling price'] || copy.price || 0)
+                        const total = parseFloat(copy.TOTAL || copy.total || copy.Total || 0)
+                        const discount = parseFloat(copy.DISCOUNT || copy.discount || copy.Discount || 0)
+                        
+                        return (
+                          <div key={copyIndex} style={{ padding: '1.5rem', background: copyIndex === 0 ? 'linear-gradient(135deg, #dbeafe 0%, #eff6ff 100%)' : '#f8fafc', borderRadius: '12px', border: copyIndex === 0 ? '2px solid #93c5fd' : '1px solid #e2e8f0', position: 'relative', marginBottom: allCopies.length > 1 ? '1rem' : '1.5rem' }}>
+                            {allCopies.length > 1 && (
+                              <div style={{ position: 'absolute', top: '0.75rem', right: '0.75rem', background: '#3b82f6', color: 'white', padding: '0.25rem 0.75rem', borderRadius: '6px', fontSize: '0.7rem', fontWeight: '800' }}>
+                                Copy {copyIndex + 1}
                               </div>
-
-                              {/* Item Name */}
-                              <div style={{ marginBottom: '12px' }}>
-                                <div style={{
-                                  fontSize: '10px',
-                                  fontWeight: 700,
-                                  color: '#64748b',
-                                  textTransform: 'uppercase',
-                                  letterSpacing: '0.05em',
-                                  marginBottom: '4px'
-                                }}>
-                                  Item Name
-                                </div>
-                                <div style={{
-                                  fontSize: '16px',
-                                  fontWeight: 800,
-                                  color: '#0f172a'
-                                }}>
-                                  {itemName}
-                                </div>
+                            )}
+                            <div style={{ display: 'grid', gap: '1rem', marginTop: allCopies.length > 1 && copyIndex === 0 ? '1.5rem' : '0' }}>
+                              <div style={{ padding: '0.85rem 1rem', background: 'rgba(255, 255, 255, 0.6)', borderRadius: '10px', border: '1px solid rgba(255, 255, 255, 0.8)' }}>
+                                <p style={{ fontSize: '0.7rem', fontWeight: '800', color: '#e11d48', margin: '0 0 0.35rem 0', textTransform: 'uppercase', letterSpacing: '0.05em' }}>ITEM NAME</p>
+                                <p style={{ fontSize: '0.95rem', fontWeight: '800', color: '#1f2937', margin: 0 }}>{itemName}</p>
                               </div>
-
-                              {/* Grid of Values */}
-                              <div style={{
-                                display: 'grid',
-                                gridTemplateColumns: 'repeat(2, 1fr)',
-                                gap: '12px'
-                              }}>
-                                {/* Quantity */}
-                                <div style={{
-                                  background: '#f8fafc',
-                                  padding: '10px',
-                                  borderRadius: '8px'
-                                }}>
-                                  <div style={{
-                                    fontSize: '10px',
-                                    fontWeight: 700,
-                                    color: '#64748b',
-                                    textTransform: 'uppercase',
-                                    letterSpacing: '0.05em',
-                                    marginBottom: '4px'
-                                  }}>
-                                    Quantity
-                                  </div>
-                                  <div style={{
-                                    fontSize: '18px',
-                                    fontWeight: 800,
-                                    color: '#2563eb'
-                                  }}>
-                                    {quantity}
-                                  </div>
-                                </div>
-
-                                {/* Selling Price */}
-                                <div style={{
-                                  background: '#f8fafc',
-                                  padding: '10px',
-                                  borderRadius: '8px'
-                                }}>
-                                  <div style={{
-                                    fontSize: '10px',
-                                    fontWeight: 700,
-                                    color: '#64748b',
-                                    textTransform: 'uppercase',
-                                    letterSpacing: '0.05em',
-                                    marginBottom: '4px'
-                                  }}>
-                                    Selling Price
-                                  </div>
-                                  <div style={{
-                                    fontSize: '16px',
-                                    fontWeight: 800,
-                                    color: '#059669'
-                                  }}>
-                                    {sellingPrice.toLocaleString()} ብር
-                                  </div>
-                                </div>
-
-                                {/* Total */}
-                                <div style={{
-                                  background: '#f8fafc',
-                                  padding: '10px',
-                                  borderRadius: '8px'
-                                }}>
-                                  <div style={{
-                                    fontSize: '10px',
-                                    fontWeight: 700,
-                                    color: '#64748b',
-                                    textTransform: 'uppercase',
-                                    letterSpacing: '0.05em',
-                                    marginBottom: '4px'
-                                  }}>
-                                    Total
-                                  </div>
-                                  <div style={{
-                                    fontSize: '16px',
-                                    fontWeight: 800,
-                                    color: '#7c3aed'
-                                  }}>
-                                    {total.toLocaleString()} ብር
-                                  </div>
-                                </div>
-
-                                {/* Total Purchase */}
-                                <div style={{
-                                  background: '#f8fafc',
-                                  padding: '10px',
-                                  borderRadius: '8px'
-                                }}>
-                                  <div style={{
-                                    fontSize: '10px',
-                                    fontWeight: 700,
-                                    color: '#64748b',
-                                    textTransform: 'uppercase',
-                                    letterSpacing: '0.05em',
-                                    marginBottom: '4px'
-                                  }}>
-                                    Total Purchase
-                                  </div>
-                                  <div style={{
-                                    fontSize: '16px',
-                                    fontWeight: 800,
-                                    color: '#dc2626'
-                                  }}>
-                                    {totalPurchase.toLocaleString()} ብר
-                                  </div>
-                                </div>
+                              <div style={{ padding: '0.85rem 1rem', background: 'rgba(255, 255, 255, 0.6)', borderRadius: '10px', border: '1px solid rgba(255, 255, 255, 0.8)' }}>
+                                <p style={{ fontSize: '0.7rem', fontWeight: '800', color: '#7c3aed', margin: '0 0 0.35rem 0', textTransform: 'uppercase', letterSpacing: '0.05em' }}>CUSTOMER</p>
+                                <p style={{ fontSize: '0.95rem', fontWeight: '800', color: '#1f2937', margin: 0 }}>{customer}</p>
                               </div>
+                              {totalQty > 0 && (
+                                <div style={{ padding: '0.85rem 1rem', background: 'rgba(255, 255, 255, 0.6)', borderRadius: '10px', border: '1px solid rgba(255, 255, 255, 0.8)' }}>
+                                  <p style={{ fontSize: '0.7rem', fontWeight: '800', color: '#059669', margin: '0 0 0.35rem 0', textTransform: 'uppercase', letterSpacing: '0.05em' }}>TOTAL QTY</p>
+                                  <p style={{ fontSize: '0.95rem', fontWeight: '800', color: '#1f2937', margin: 0 }}>{totalQty}</p>
+                                </div>
+                              )}
+                              {sellingPrice > 0 && (
+                                <div style={{ padding: '0.85rem 1rem', background: 'rgba(255, 255, 255, 0.6)', borderRadius: '10px', border: '1px solid rgba(255, 255, 255, 0.8)' }}>
+                                  <p style={{ fontSize: '0.7rem', fontWeight: '800', color: '#06b6d4', margin: '0 0 0.35rem 0', textTransform: 'uppercase', letterSpacing: '0.05em' }}>SELLING PRICE</p>
+                                  <p style={{ fontSize: '0.95rem', fontWeight: '800', color: '#1f2937', margin: 0 }}>{sellingPrice.toLocaleString()} ??</p>
+                                </div>
+                              )}
+                              {total > 0 && (
+                                <div style={{ padding: '0.85rem 1rem', background: 'rgba(255, 255, 255, 0.6)', borderRadius: '10px', border: '1px solid rgba(255, 255, 255, 0.8)' }}>
+                                  <p style={{ fontSize: '0.7rem', fontWeight: '800', color: '#059669', margin: '0 0 0.35rem 0', textTransform: 'uppercase', letterSpacing: '0.05em' }}>TOTAL</p>
+                                  <p style={{ fontSize: '0.95rem', fontWeight: '800', color: '#1f2937', margin: 0 }}>{total.toLocaleString()} ??</p>
+                                </div>
+                              )}
+                              {discount > 0 && (
+                                <div style={{ padding: '0.85rem 1rem', background: 'rgba(255, 255, 255, 0.6)', borderRadius: '10px', border: '1px solid rgba(255, 255, 255, 0.8)' }}>
+                                  <p style={{ fontSize: '0.7rem', fontWeight: '800', color: '#f97316', margin: '0 0 0.35rem 0', textTransform: 'uppercase', letterSpacing: '0.05em' }}>DISCOUNT</p>
+                                  <p style={{ fontSize: '0.95rem', fontWeight: '800', color: '#1f2937', margin: 0 }}>{discount.toLocaleString()} ??</p>
+                                </div>
+                              )}
                             </div>
-                          )
-                        })}
-                      </div>
-
-                      {/* Grand Total - Sum of all copies */}
-                      <div style={{
-                        marginTop: '16px',
-                        padding: '16px',
-                        background: 'linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%)',
-                        borderRadius: '12px',
-                        border: '2px solid #a7f3d0'
-                      }}>
-                        <div style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center'
-                        }}>
-                          <span style={{
-                            fontSize: '13px',
-                            fontWeight: 800,
-                            color: '#059669',
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.05em'
-                          }}>
-                            Grand Total ({allDuplicates.length} copies):
-                          </span>
-                          <span style={{
-                            fontSize: '20px',
-                            fontWeight: 900,
-                            color: '#059669'
-                          }}>
-                            {allDuplicates.reduce((sum: number, dup: any) => {
-                              return sum + parseFloat(dup.TOTAL || dup.total || 0)
-                            }, 0).toLocaleString()} ብር
-                          </span>
-                        </div>
-                      </div>
-                    </div>
+                          </div>
+                        )
+                      })}
+                    </>
                   )
                 })()}
 
