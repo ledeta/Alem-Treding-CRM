@@ -3798,143 +3798,129 @@ export default function SalesDashboard() {
                   </h3>
                 </div>
 
-                {/* Customer Details Section - EXACT FORMAT FROM SHOP PAGE */}
+                {/* Customer Details Section - Using Working Code from Customer Details Modal */}
                 {(() => {
-                  // 🔍 COMPREHENSIVE DATA EXTRACTION - Check ALL possible sources
-                  console.log('🔍 selectedRejectedTransaction:', selectedRejectedTransaction)
+                  // Get customer name from rejected transaction
+                  const customerName = selectedRejectedTransaction.customerName || 
+                                      selectedRejectedTransaction.customer?.name || 
+                                      selectedRejectedTransaction.customerData?.name || 
+                                      'Unknown Customer'
                   
-                  const customer = selectedRejectedTransaction.customer
-                  const customerData = selectedRejectedTransaction.customerData || customer
-                  const customerName = customer?.name || customerData?.name || selectedRejectedTransaction.customerName || 'Unknown Customer'
+                  // Get confirmed_transactions from localStorage (SAME AS CUSTOMER DETAILS MODAL)
+                  const stored = localStorage.getItem('confirmed_transactions')
+                  let excelFields: Array<[string, any]> = []
                   
-                  // 🎯 Try EVERY possible data location
-                  let allCopies = []
+                  if (stored) {
+                    try {
+                      const confirmedTransactions = JSON.parse(stored)
+                      
+                      // Find matching transaction by customer name
+                      const matchedTransaction = confirmedTransactions.find((t: any) => {
+                        const tCustomerName = (t.customer?.name || t.customerData?.name || t.customerName || '').toLowerCase().trim()
+                        const selectedCustomerName = customerName.toLowerCase().trim()
+                        return tCustomerName === selectedCustomerName
+                      })
+                      
+                      if (matchedTransaction) {
+                        // Extract Excel fields from ALL _allDuplicates items
+                        const customerObj = matchedTransaction.customer || matchedTransaction.customerData
+                        const allDuplicates = customerObj?._allDuplicates || [customerObj]
+                        
+                        if (allDuplicates.length > 0) {
+                          // Extract fields from each duplicate
+                          const metadataFields = ['_rejectedTransaction', '_isRejectedPayment', 'matched', 'inDatabase', '_allDuplicates', '_uploadId']
+                          
+                          allDuplicates.forEach((excelData: any, idx: number) => {
+                            const fields: Array<[string, any]> = []
+                            for (const [key, value] of Object.entries(excelData)) {
+                              if (metadataFields.includes(key)) continue
+                              if (value === null || value === undefined) continue
+                              if (typeof value === 'object') continue
+                              const stringValue = String(value).trim()
+                              if (stringValue.length > 0) {
+                                fields.push([key, stringValue])
+                              }
+                            }
+                            if (fields.length > 0) {
+                              excelFields.push([`__copy_${idx}__`, idx] as any)
+                              excelFields.push(...fields)
+                            }
+                          })
+                        } else {
+                          console.warn('⚠️ No Excel data found in matched transaction')
+                        }
+                      } else {
+                        console.warn('⚠️ No matching transaction found for customer:', customerName)
+                      }
+                    } catch (error) {
+                      console.error('❌ Error parsing confirmed_transactions:', error)
+                    }
+                  } else {
+                    console.warn('⚠️ No confirmed_transactions in localStorage')
+                  }
                   
-                  // Source 1: customerData._allDuplicates
-                  if (customerData?._allDuplicates && Array.isArray(customerData._allDuplicates)) {
-                    allCopies = customerData._allDuplicates
-                    console.log('✅ Found data in customerData._allDuplicates:', allCopies.length)
-                  }
-                  // Source 2: customer._allDuplicates
-                  else if (customer?._allDuplicates && Array.isArray(customer._allDuplicates)) {
-                    allCopies = customer._allDuplicates
-                    console.log('✅ Found data in customer._allDuplicates:', allCopies.length)
-                  }
-                  // Source 3: items or itemsData array
-                  else if (selectedRejectedTransaction.items && Array.isArray(selectedRejectedTransaction.items) && selectedRejectedTransaction.items.length > 0) {
-                    allCopies = selectedRejectedTransaction.items
-                    console.log('✅ Found data in items:', allCopies.length)
-                  }
-                  else if (selectedRejectedTransaction.itemsData && Array.isArray(selectedRejectedTransaction.itemsData) && selectedRejectedTransaction.itemsData.length > 0) {
-                    allCopies = selectedRejectedTransaction.itemsData
-                    console.log('✅ Found data in itemsData:', allCopies.length)
-                  }
-                  // Source 4: customerData is array
-                  else if (Array.isArray(customerData) && customerData.length > 0) {
-                    allCopies = customerData
-                    console.log('✅ Found data in customerData array:', allCopies.length)
-                  }
-                  // Source 5: customer is array
-                  else if (Array.isArray(customer) && customer.length > 0) {
-                    allCopies = customer
-                    console.log('✅ Found data in customer array:', allCopies.length)
-                  }
-                  // Source 6: Look inside nested objects
-                  else if (customerData?.items && Array.isArray(customerData.items)) {
-                    allCopies = customerData.items
-                    console.log('✅ Found data in customerData.items:', allCopies.length)
-                  }
-                  else if (customer?.items && Array.isArray(customer.items)) {
-                    allCopies = customer.items
-                    console.log('✅ Found data in customer.items:', allCopies.length)
-                  }
-                  
-                  console.log('📊 Final allCopies:', allCopies)
-                  
-                  if (allCopies.length === 0) {
-                    // Show debug info
-                    console.error('❌ NO DATA FOUND! Transaction structure:', {
-                      hasCustomer: !!customer,
-                      hasCustomerData: !!customerData,
-                      hasItems: !!selectedRejectedTransaction.items,
-                      hasItemsData: !!selectedRejectedTransaction.itemsData,
-                      customerType: Array.isArray(customer) ? 'array' : typeof customer,
-                      customerDataType: Array.isArray(customerData) ? 'array' : typeof customerData,
-                      allKeys: Object.keys(selectedRejectedTransaction)
-                    })
-                    
+                  // If no Excel fields found, show debug info
+                  if (excelFields.length === 0) {
                     return (
-                      <div style={{ padding: '1rem', textAlign: 'center', background: '#fef2f2', borderRadius: '12px', marginBottom: '1.5rem' }}>
-                        <p style={{ fontSize: '0.9rem', color: '#dc2626', margin: 0, fontWeight: 600 }}>
-                          No transaction details found for {customerName}
-                        </p>
-                        <p style={{ fontSize: '0.75rem', color: '#94a3b8', margin: '0.5rem 0 0 0' }}>
-                          Debug: Check browser console for data structure
-                        </p>
+                      <div style={{
+                        padding: '2rem',
+                        background: 'linear-gradient(135deg, #fef2f2 0%, #fff1f2 100%)',
+                        borderRadius: '16px',
+                        border: '2px solid #fca5a5',
+                        textAlign: 'center'
+                      }}>
+                        <div style={{ fontSize: '40px', marginBottom: '12px' }}>📭</div>
+                        <div style={{ color: '#dc2626', fontWeight: 800, fontSize: '15px', marginBottom: '6px' }}>
+                          No Transaction Details Found
+                        </div>
+                        <div style={{ color: '#9f1239', fontSize: '13px' }}>
+                          No Excel data was found for <strong>{customerName}</strong>
+                        </div>
                       </div>
                     )
                   }
                   
-                  return (
-                    <>
-                      {allCopies.map((copy: any, copyIndex: number) => {
-                        const itemName = copy['ITEM NAME'] || copy.itemName || copy['item name'] || copy.name || 'Unknown Item'
-                        const quantity = parseFloat(copy.QUANTITY || copy.quantity || copy.qty || 0)
-                        const sellingPrice = parseFloat(copy['SELLING PRICE'] || copy.sellingPrice || copy.price || 0)
-                        const total = parseFloat(copy.TOTAL || copy.total || 0)
-                        const totalPurchase = parseFloat(copy['TOTAL PURCHASE'] || copy.totalPurchase || 0)
-                        
-                        return (
-                          <div key={copyIndex} style={{ padding: '1.5rem', background: copyIndex === 0 ? 'linear-gradient(135deg, #dbeafe 0%, #eff6ff 100%)' : '#f8fafc', borderRadius: '12px', border: copyIndex === 0 ? '2px solid #93c5fd' : '1px solid #e2e8f0', position: 'relative', marginBottom: allCopies.length > 1 ? '1rem' : '1.5rem' }}>
-                            {allCopies.length > 1 && (
-                              <div style={{ position: 'absolute', top: '0.75rem', right: '0.75rem', background: '#3b82f6', color: 'white', padding: '0.25rem 0.75rem', borderRadius: '6px', fontSize: '0.7rem', fontWeight: '800' }}>
-                                Copy {copyIndex + 1}
+                  // Display Excel fields - clean minimal design (EXACT SAME AS CUSTOMER DETAILS MODAL)
+                  return (() => {
+                    const copies: Array<Array<[string, any]>> = []
+                    let cur: Array<[string, any]> = []
+                    for (const [k, v] of excelFields) {
+                      if (k.startsWith('__copy_')) { if (cur.length) copies.push(cur); cur = [] }
+                      else cur.push([k, v])
+                    }
+                    if (cur.length) copies.push(cur)
+
+                    return (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                        {copies.map((fields, ci) => (
+                          <div key={ci}>
+                            {copies.length > 1 && (
+                              <div style={{ fontSize: '11px', fontWeight: 700, color: '#6366f1', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '8px' }}>
+                                Item {ci + 1}
                               </div>
                             )}
-                            <div style={{ display: 'grid', gap: '1rem', marginTop: allCopies.length > 1 && copyIndex === 0 ? '1.5rem' : '0' }}>
-                              {/* Item Name */}
-                              <div style={{ padding: '0.85rem 1rem', background: 'rgba(255, 255, 255, 0.6)', borderRadius: '10px', border: '1px solid rgba(255, 255, 255, 0.8)' }}>
-                                <p style={{ fontSize: '0.7rem', fontWeight: '800', color: '#e11d48', margin: '0 0 0.35rem 0', textTransform: 'uppercase', letterSpacing: '0.05em' }}>ITEM NAME</p>
-                                <p style={{ fontSize: '0.95rem', fontWeight: '800', color: '#1f2937', margin: 0 }}>{itemName}</p>
-                              </div>
-                              
-                              {/* Quantity */}
-                              {quantity > 0 && (
-                                <div style={{ padding: '0.85rem 1rem', background: 'rgba(255, 255, 255, 0.6)', borderRadius: '10px', border: '1px solid rgba(255, 255, 255, 0.8)' }}>
-                                  <p style={{ fontSize: '0.7rem', fontWeight: '800', color: '#059669', margin: '0 0 0.35rem 0', textTransform: 'uppercase', letterSpacing: '0.05em' }}>QUANTITY</p>
-                                  <p style={{ fontSize: '0.95rem', fontWeight: '800', color: '#1f2937', margin: 0 }}>{quantity}</p>
+                            <div style={{ borderRadius: '10px', overflow: 'hidden', border: '1px solid #e2e8f0' }}>
+                              {fields.map(([key, value], i) => (
+                                <div key={key} style={{
+                                  display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                                  padding: '7px 12px', background: i % 2 === 0 ? 'white' : '#fafafa',
+                                  borderBottom: i < fields.length - 1 ? '1px solid #f1f5f9' : 'none',
+                                  gap: '8px',
+                                }}>
+                                  <span style={{ fontSize: '10px', fontWeight: 600, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.04em', flexShrink: 0 }}>
+                                    {key.replace(/_/g, ' ')}
+                                  </span>
+                                  <span style={{ fontSize: '13px', fontWeight: 700, color: '#0f172a', textAlign: 'right', wordBreak: 'break-word' }}>
+                                    {value}
+                                  </span>
                                 </div>
-                              )}
-                              
-                              {/* Selling Price */}
-                              {sellingPrice > 0 && (
-                                <div style={{ padding: '0.85rem 1rem', background: 'rgba(255, 255, 255, 0.6)', borderRadius: '10px', border: '1px solid rgba(255, 255, 255, 0.8)' }}>
-                                  <p style={{ fontSize: '0.7rem', fontWeight: '800', color: '#2563eb', margin: '0 0 0.35rem 0', textTransform: 'uppercase', letterSpacing: '0.05em' }}>SELLING PRICE</p>
-                                  <p style={{ fontSize: '0.95rem', fontWeight: '800', color: '#1f2937', margin: 0 }}>{sellingPrice.toLocaleString()} ብር</p>
-                                </div>
-                              )}
-                              
-                              {/* Total */}
-                              {total > 0 && (
-                                <div style={{ padding: '0.85rem 1rem', background: 'rgba(255, 255, 255, 0.6)', borderRadius: '10px', border: '1px solid rgba(255, 255, 255, 0.8)' }}>
-                                  <p style={{ fontSize: '0.7rem', fontWeight: '800', color: '#7c3aed', margin: '0 0 0.35rem 0', textTransform: 'uppercase', letterSpacing: '0.05em' }}>TOTAL</p>
-                                  <p style={{ fontSize: '0.95rem', fontWeight: '800', color: '#1f2937', margin: 0 }}>{total.toLocaleString()} ብር</p>
-                                </div>
-                              )}
-                              
-                              {/* Total Purchase */}
-                              {totalPurchase > 0 && (
-                                <div style={{ padding: '0.85rem 1rem', background: 'rgba(255, 255, 255, 0.6)', borderRadius: '10px', border: '1px solid rgba(255, 255, 255, 0.8)' }}>
-                                  <p style={{ fontSize: '0.7rem', fontWeight: '800', color: '#dc2626', margin: '0 0 0.35rem 0', textTransform: 'uppercase', letterSpacing: '0.05em' }}>TOTAL PURCHASE</p>
-                                  <p style={{ fontSize: '0.95rem', fontWeight: '800', color: '#1f2937', margin: 0 }}>{totalPurchase.toLocaleString()} ብር</p>
-                                </div>
-                              )}
+                              ))}
                             </div>
                           </div>
-                        )
-                      })}
-                    </>
-                  )
+                        ))}
+                      </div>
+                    )
+                  })()
                 })()}
 
                 {/* Action Buttons */}
