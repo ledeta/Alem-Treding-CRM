@@ -391,8 +391,60 @@ export default function ShopPage() {
       const additionalBankTotal = additionalBanks.reduce((sum, bank) => sum + (parseFloat(bank.amount) || 0), 0)
       const totalVerifiedPayment = mainAmount + additionalBankTotal
       
-      // 🎯 CALCULATE REMAINING CREDIT (Items Price - Verified Payment)
-      const remainingCredit = totalItemsPrice - totalVerifiedPayment
+      // 🎯 AGGRESSIVE CREDIT/REFUND CALCULATION
+      console.log('💰 SHOP PAYMENT CALCULATION:')
+      console.log('💰 Total Items Price:', totalItemsPrice)
+      console.log('💰 Verified Payment:', totalVerifiedPayment)
+      
+      const difference = totalVerifiedPayment - totalItemsPrice
+      console.log('💰 Difference:', difference)
+      
+      let creditAmount = 0
+      let refundAmount = 0
+      
+      if (difference < 0) {
+        // UNDERPAYMENT: Customer paid less than items → ADD TO CREDIT
+        creditAmount = Math.abs(difference)
+        console.log('💳 UNDERPAYMENT! Adding to Credit:', creditAmount)
+      } else if (difference > 0) {
+        // OVERPAYMENT: Customer paid more than items → ADD TO REFUND
+        refundAmount = difference
+        console.log('💵 OVERPAYMENT! Adding to Refund:', refundAmount)
+      } else {
+        console.log('✅ EXACT PAYMENT')
+      }
+      
+      // UPDATE CUSTOMER BALANCE IN UPLOADED_CUSTOMERS_PERSIST
+      if (creditAmount > 0 || refundAmount > 0) {
+        const uploadedCustomersStored = localStorage.getItem('uploaded_customers_persist')
+        if (uploadedCustomersStored) {
+          try {
+            const uploadedCustomersList = JSON.parse(uploadedCustomersStored)
+            const customerName = selectedCustomer?.customerName || ''
+            const customerIndex = uploadedCustomersList.findIndex((c: any) => 
+              c.name?.toLowerCase().trim() === customerName.toLowerCase().trim()
+            )
+            
+            if (customerIndex !== -1) {
+              if (!uploadedCustomersList[customerIndex].credit) uploadedCustomersList[customerIndex].credit = 0
+              if (!uploadedCustomersList[customerIndex].refund) uploadedCustomersList[customerIndex].refund = 0
+              
+              if (creditAmount > 0) {
+                uploadedCustomersList[customerIndex].credit += creditAmount
+                console.log('✅ SHOP: Added to customer credit:', creditAmount)
+              }
+              if (refundAmount > 0) {
+                uploadedCustomersList[customerIndex].refund += refundAmount
+                console.log('✅ SHOP: Added to customer refund:', refundAmount)
+              }
+              
+              localStorage.setItem('uploaded_customers_persist', JSON.stringify(uploadedCustomersList))
+            }
+          } catch (error) {
+            console.error('❌ Error updating customer balance in shop:', error)
+          }
+        }
+      }
 
       const transactions = []
 
@@ -422,10 +474,11 @@ export default function ShopPage() {
         totalBanks: 1 + additionalBanks.length,
         items: selectedCustomer?.items || [], // Store items for viewing
         itemsData: selectedCustomer?.items || [], // Store full items data
-        // 🎯 NEW: Store price breakdown
+        // 🎯 Store price breakdown
         totalItemsPrice: totalItemsPrice,
         totalVerifiedPayment: totalVerifiedPayment,
-        remainingCredit: remainingCredit,
+        creditAmount: creditAmount,
+        refundAmount: refundAmount,
       })
       
       console.log('🔍 DEBUG - Transaction Created:', transactions[0])

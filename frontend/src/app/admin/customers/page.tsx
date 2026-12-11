@@ -658,6 +658,22 @@ const CustomerDetailModal = ({ customer, onClose, items }: { customer: Customer 
           <div style={{ marginBottom: '1.5rem' }}>
             <h3 style={{ fontSize: '0.85rem', fontWeight: '600', color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '1rem' }}>
               Financial Overview
+              <button
+                onClick={() => {
+                  console.log('🔍 DEBUG CUSTOMER DATA:', customer)
+                  console.log('💰 Credits:', customer.totalCredits)
+                  console.log('💵 Refunds:', customer.totalRefunds)
+                  const stored = localStorage.getItem('uploaded_customers_persist')
+                  if (stored) {
+                    const list = JSON.parse(stored)
+                    const found = list.find((c: any) => c.name?.toLowerCase().trim() === customer.name?.toLowerCase().trim())
+                    console.log('📦 Found in uploaded_customers_persist:', found)
+                  }
+                }}
+                style={{ marginLeft: '10px', fontSize: '0.7rem', padding: '2px 8px', background: '#3b82f6', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}
+              >
+                Debug
+              </button>
             </h3>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '0.75rem' }}>
               {/* Total Purchased Card */}
@@ -1459,6 +1475,55 @@ export default function CustomersPage() {
       })
 
       const customersArray = Array.from(customerMap.values()).sort((a, b) => b.balance - a.balance)
+      
+      // AGGRESSIVE: Load credit/refund from uploaded_customers_persist (Sales page saves here)
+      console.log('🔍 ADMIN: Loading credit/refund from localStorage...')
+      try {
+        const uploadedCustomersStored = localStorage.getItem('uploaded_customers_persist')
+        console.log('📦 uploaded_customers_persist exists:', !!uploadedCustomersStored)
+        
+        if (uploadedCustomersStored) {
+          const uploadedCustomersList = JSON.parse(uploadedCustomersStored)
+          console.log('📋 Total uploaded customers:', uploadedCustomersList.length)
+          console.log('📋 Sample uploaded customer:', uploadedCustomersList[0])
+          
+          // Match customers and copy credit/refund values
+          customersArray.forEach(customer => {
+            const uploadedCustomer = uploadedCustomersList.find((uc: any) => 
+              uc.name?.toLowerCase().trim() === customer.name?.toLowerCase().trim()
+            )
+            
+            if (uploadedCustomer) {
+              console.log(`🎯 MATCH FOUND for "${customer.name}":`, {
+                credit: uploadedCustomer.credit,
+                refund: uploadedCustomer.refund
+              })
+              
+              // Override with actual credit/refund from Sales page
+              customer.totalCredits = parseFloat(uploadedCustomer.credit || 0)
+              customer.totalRefunds = parseFloat(uploadedCustomer.refund || 0)
+              
+              console.log(`✅ SET VALUES:`, {
+                totalCredits: customer.totalCredits,
+                totalRefunds: customer.totalRefunds
+              })
+            } else {
+              console.log(`❌ NO MATCH for "${customer.name}"`)
+            }
+          })
+        } else {
+          console.log('⚠️ uploaded_customers_persist is empty!')
+        }
+      } catch (error) {
+        console.error('❌ Error loading credit/refund from uploaded_customers:', error)
+      }
+      
+      console.log('📊 Final customers array:', customersArray.map(c => ({
+        name: c.name,
+        totalCredits: c.totalCredits,
+        totalRefunds: c.totalRefunds
+      })))
+      
       setCustomers(customersArray)
       console.log('✅ Loaded customers with approved transactions:', customersArray.length)
     } catch (error) {

@@ -2433,14 +2433,78 @@ export default function SalesDashboard() {
                       const additionalBankTotal = additionalBanks.reduce((sum, bank) => sum + (parseFloat(bank.amount) || 0), 0)
                       const totalAmount = mainAmount + additionalBankTotal
 
-                      // PARTIAL PAYMENT: Check if verified amount < customer's total amount
-                      // If verified amount is less, pay verified amount and add difference as credit
-                      const verifiedAmount = verifyData?.amount ? parseFloat(String(verifyData.amount)) : mainAmount
-                      const customerTotalAmount = parseFloat(
-                        Object.entries(selectedCustomer).find(([k]) => k.toLowerCase() === 'total')?.[1] as string || String(totalAmount)
-                      ) || totalAmount
+                      // AGGRESSIVE CREDIT/REFUND CALCULATION
+                      // Calculate total items price from all duplicates
+                      const totalItemsPrice = allDuplicates.reduce((sum: number, dup: any) => {
+                        const dupTotal = parseFloat(dup.TOTAL || dup.total || dup.Total || 0)
+                        return sum + dupTotal
+                      }, 0)
                       
-                      const creditAmount = customerTotalAmount > totalAmount ? customerTotalAmount - totalAmount : 0
+                      // Get verified amount (from payment verification)
+                      const verifiedAmount = verifyData?.amount ? parseFloat(String(verifyData.amount)) : mainAmount
+                      
+                      console.log('💰 PAYMENT CALCULATION:')
+                      console.log('💰 Total Items Price:', totalItemsPrice)
+                      console.log('💰 Verified Amount:', verifiedAmount)
+                      console.log('💰 Difference:', verifiedAmount - totalItemsPrice)
+                      
+                      // Calculate difference: verified - items price
+                      const difference = verifiedAmount - totalItemsPrice
+                      
+                      let creditAmount = 0
+                      let refundAmount = 0
+                      
+                      if (difference < 0) {
+                        // UNDERPAYMENT: Customer paid less than items price → ADD TO CREDIT
+                        creditAmount = Math.abs(difference)
+                        console.log('💳 UNDERPAYMENT detected! Adding to Credit:', creditAmount)
+                      } else if (difference > 0) {
+                        // OVERPAYMENT: Customer paid more than items price → ADD TO REFUND
+                        refundAmount = difference
+                        console.log('💵 OVERPAYMENT detected! Adding to Refund:', refundAmount)
+                      } else {
+                        console.log('✅ EXACT PAYMENT - No credit or refund needed')
+                      }
+                      
+                      
+                      // UPDATE CUSTOMER BALANCE IN LOCALSTORAGE - AGGRESSIVE
+                      if (creditAmount > 0 || refundAmount > 0) {
+                        const uploadedCustomersStored = localStorage.getItem('uploaded_customers_persist')
+                        if (uploadedCustomersStored) {
+                          try {
+                            const uploadedCustomersList = JSON.parse(uploadedCustomersStored)
+                            const customerIndex = uploadedCustomersList.findIndex((c: any) => 
+                              c.name?.toLowerCase().trim() === selectedCustomer.name?.toLowerCase().trim()
+                            )
+                            
+                            if (customerIndex !== -1) {
+                              // Initialize credit and refund if they don't exist
+                              if (!uploadedCustomersList[customerIndex].credit) {
+                                uploadedCustomersList[customerIndex].credit = 0
+                              }
+                              if (!uploadedCustomersList[customerIndex].refund) {
+                                uploadedCustomersList[customerIndex].refund = 0
+                              }
+                              
+                              // Add to credit or refund
+                              if (creditAmount > 0) {
+                                uploadedCustomersList[customerIndex].credit += creditAmount
+                                console.log('✅ Added to customer credit:', creditAmount, 'New total:', uploadedCustomersList[customerIndex].credit)
+                              }
+                              if (refundAmount > 0) {
+                                uploadedCustomersList[customerIndex].refund += refundAmount
+                                console.log('✅ Added to customer refund:', refundAmount, 'New total:', uploadedCustomersList[customerIndex].refund)
+                              }
+                              
+                              // Save back to localStorage
+                              localStorage.setItem('uploaded_customers_persist', JSON.stringify(uploadedCustomersList))
+                              console.log('💾 Customer balance updated in localStorage')
+                            }
+                          } catch (error) {
+                            console.error('❌ Error updating customer balance:', error)
+                          }
+                        }
+                      }
                       
                       if (creditAmount > 0) {
                         // Add credit transaction for the remaining amount
@@ -3859,8 +3923,12 @@ export default function SalesDashboard() {
                     console.warn('⚠️ No confirmed_transactions in localStorage')
                   }
                   
-                  // If no Excel fields found, show debug info
                   if (excelFields.length === 0) {
+                    console.error('❌ REJECTED MODAL: No Excel fields found!')
+                    console.error('❌ Customer Name:', customerName)
+                    console.error('❌ localStorage confirmed_transactions:', stored ? 'EXISTS' : 'NULL')
+                    console.error('❌ Selected Rejected Transaction:', selectedRejectedTransaction)
+                    
                     return (
                       <div style={{
                         padding: '2rem',
@@ -3881,6 +3949,8 @@ export default function SalesDashboard() {
                   }
                   
                   // Display Excel fields - clean minimal design (EXACT SAME AS CUSTOMER DETAILS MODAL)
+                  console.log('🎯 About to render copies. excelFields:', excelFields)
+                  
                   return (() => {
                     const copies: Array<Array<[string, any]>> = []
                     let cur: Array<[string, any]> = []
@@ -3889,6 +3959,12 @@ export default function SalesDashboard() {
                       else cur.push([k, v])
                     }
                     if (cur.length) copies.push(cur)
+                    
+                    console.log('🎯 Built copies array:', copies)
+                    console.log('🎯 Copies length:', copies.length)
+                    if (copies.length > 0) {
+                      console.log('🎯 First copy fields:', copies[0])
+                    }
 
                     return (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -4390,43 +4466,63 @@ export default function SalesDashboard() {
 
             {/* Content */}
             <div style={{ padding: '1.5rem' }}>
-              {/* Balance & Credit */}
+              {/* Balance & Credit & Refund - 3 CARDS */}
               <div style={{
                 display: 'grid',
-                gridTemplateColumns: '1fr 1fr',
-                gap: '1rem',
+                gridTemplateColumns: '1fr 1fr 1fr',
+                gap: '0.75rem',
                 marginBottom: '1.5rem',
               }}>
+                {/* Total Purchase Card (Green) */}
                 <div style={{
                   background: '#10b981',
                   borderRadius: '8px',
-                  padding: '1.25rem',
+                  padding: '1rem',
                   color: 'white',
                 }}>
-                  <p style={{ margin: 0, fontSize: '0.75rem', opacity: 0.9, marginBottom: '0.5rem' }}>
-                    Balance
+                  <p style={{ margin: 0, fontSize: '0.7rem', opacity: 0.9, marginBottom: '0.4rem', fontWeight: 600 }}>
+                    Total Purchase
                   </p>
-                  <p style={{ margin: 0, fontSize: '1.75rem', fontWeight: '700' }}>
+                  <p style={{ margin: 0, fontSize: '1.5rem', fontWeight: '700' }}>
                     {customerBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                   </p>
-                  <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.875rem', opacity: 0.9 }}>
+                  <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.75rem', opacity: 0.9 }}>
                     ETB
                   </p>
                 </div>
 
+                {/* Credit Card (Orange) - Underpayments */}
                 <div style={{
                   background: '#f59e0b',
                   borderRadius: '8px',
-                  padding: '1.25rem',
+                  padding: '1rem',
                   color: 'white',
                 }}>
-                  <p style={{ margin: 0, fontSize: '0.75rem', opacity: 0.9, marginBottom: '0.5rem' }}>
+                  <p style={{ margin: 0, fontSize: '0.7rem', opacity: 0.9, marginBottom: '0.4rem', fontWeight: 600 }}>
                     Credit
                   </p>
-                  <p style={{ margin: 0, fontSize: '1.75rem', fontWeight: '700' }}>
-                    {customerCredit.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                  <p style={{ margin: 0, fontSize: '1.5rem', fontWeight: '700' }}>
+                    {((selectedSearchCustomer as any)?.credit || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                   </p>
-                  <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.875rem', opacity: 0.9 }}>
+                  <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.75rem', opacity: 0.9 }}>
+                    ETB
+                  </p>
+                </div>
+
+                {/* Refund Card (Red) - Overpayments */}
+                <div style={{
+                  background: '#ef4444',
+                  borderRadius: '8px',
+                  padding: '1rem',
+                  color: 'white',
+                }}>
+                  <p style={{ margin: 0, fontSize: '0.7rem', opacity: 0.9, marginBottom: '0.4rem', fontWeight: 600 }}>
+                    Refunds
+                  </p>
+                  <p style={{ margin: 0, fontSize: '1.5rem', fontWeight: '700' }}>
+                    {((selectedSearchCustomer as any)?.refund || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                  </p>
+                  <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.75rem', opacity: 0.9 }}>
                     ETB
                   </p>
                 </div>
