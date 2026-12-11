@@ -3800,28 +3800,76 @@ export default function SalesDashboard() {
 
                 {/* Customer Details Section - EXACT FORMAT FROM SHOP PAGE */}
                 {(() => {
+                  // 🔍 COMPREHENSIVE DATA EXTRACTION - Check ALL possible sources
+                  console.log('🔍 selectedRejectedTransaction:', selectedRejectedTransaction)
+                  
                   const customer = selectedRejectedTransaction.customer
                   const customerData = selectedRejectedTransaction.customerData || customer
                   const customerName = customer?.name || customerData?.name || selectedRejectedTransaction.customerName || 'Unknown Customer'
                   
+                  // 🎯 Try EVERY possible data location
                   let allCopies = []
+                  
+                  // Source 1: customerData._allDuplicates
                   if (customerData?._allDuplicates && Array.isArray(customerData._allDuplicates)) {
                     allCopies = customerData._allDuplicates
-                  } else if (customer?._allDuplicates && Array.isArray(customer._allDuplicates)) {
+                    console.log('✅ Found data in customerData._allDuplicates:', allCopies.length)
+                  }
+                  // Source 2: customer._allDuplicates
+                  else if (customer?._allDuplicates && Array.isArray(customer._allDuplicates)) {
                     allCopies = customer._allDuplicates
-                  } else if (Array.isArray(customerData)) {
-                    allCopies = customerData
-                  } else if (Array.isArray(customer)) {
-                    allCopies = customer
-                  } else if (selectedRejectedTransaction.items && Array.isArray(selectedRejectedTransaction.items)) {
+                    console.log('✅ Found data in customer._allDuplicates:', allCopies.length)
+                  }
+                  // Source 3: items or itemsData array
+                  else if (selectedRejectedTransaction.items && Array.isArray(selectedRejectedTransaction.items) && selectedRejectedTransaction.items.length > 0) {
                     allCopies = selectedRejectedTransaction.items
+                    console.log('✅ Found data in items:', allCopies.length)
+                  }
+                  else if (selectedRejectedTransaction.itemsData && Array.isArray(selectedRejectedTransaction.itemsData) && selectedRejectedTransaction.itemsData.length > 0) {
+                    allCopies = selectedRejectedTransaction.itemsData
+                    console.log('✅ Found data in itemsData:', allCopies.length)
+                  }
+                  // Source 4: customerData is array
+                  else if (Array.isArray(customerData) && customerData.length > 0) {
+                    allCopies = customerData
+                    console.log('✅ Found data in customerData array:', allCopies.length)
+                  }
+                  // Source 5: customer is array
+                  else if (Array.isArray(customer) && customer.length > 0) {
+                    allCopies = customer
+                    console.log('✅ Found data in customer array:', allCopies.length)
+                  }
+                  // Source 6: Look inside nested objects
+                  else if (customerData?.items && Array.isArray(customerData.items)) {
+                    allCopies = customerData.items
+                    console.log('✅ Found data in customerData.items:', allCopies.length)
+                  }
+                  else if (customer?.items && Array.isArray(customer.items)) {
+                    allCopies = customer.items
+                    console.log('✅ Found data in customer.items:', allCopies.length)
                   }
                   
+                  console.log('📊 Final allCopies:', allCopies)
+                  
                   if (allCopies.length === 0) {
+                    // Show debug info
+                    console.error('❌ NO DATA FOUND! Transaction structure:', {
+                      hasCustomer: !!customer,
+                      hasCustomerData: !!customerData,
+                      hasItems: !!selectedRejectedTransaction.items,
+                      hasItemsData: !!selectedRejectedTransaction.itemsData,
+                      customerType: Array.isArray(customer) ? 'array' : typeof customer,
+                      customerDataType: Array.isArray(customerData) ? 'array' : typeof customerData,
+                      allKeys: Object.keys(selectedRejectedTransaction)
+                    })
+                    
                     return (
                       <div style={{ padding: '1rem', textAlign: 'center', background: '#fef2f2', borderRadius: '12px', marginBottom: '1.5rem' }}>
                         <p style={{ fontSize: '0.9rem', color: '#dc2626', margin: 0, fontWeight: 600 }}>
                           No transaction details found for {customerName}
+                        </p>
+                        <p style={{ fontSize: '0.75rem', color: '#94a3b8', margin: '0.5rem 0 0 0' }}>
+                          Debug: Check browser console for data structure
                         </p>
                       </div>
                     )
